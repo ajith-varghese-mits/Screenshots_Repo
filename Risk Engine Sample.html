@@ -1,0 +1,2898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>hexnode idp — Conditional Access</title>
+  <!-- Load Lato & Inter for exact Hexnode IDP corporate typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lato:wght@400;700;900&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Lato', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            hexblue: {
+              DEFAULT: '#0B5ED7',
+              hover: '#094DB1',
+              light: '#EFF6FF',
+              border: '#93C5FD',
+              disabled: '#8FB5EE',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-white text-[#1F2937] font-sans antialiased min-h-screen flex flex-col selection:bg-blue-100 selection:text-[#0B5ED7]">
+
+  <!-- App Root Container -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-16 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * HEXNODE IDP — CONDITIONAL ACCESS 1:1 INTERACTIVE REPLICA
+     * Complete single-file application state, mock data, SVG icons, and renderers.
+     * ============================================================================
+     */
+
+    // -----------------------------
+    // 1. STATIC & MOCK DATASETS
+    // -----------------------------
+    const DEVICE_PLATFORMS = ['Android', 'iOS', 'macOS', 'Windows'];
+    const DEVICE_STATES = ['Managed By UEM', 'Browser context signals'];
+
+    const COUNTRIES_LIST = [
+      'Afghanistan', 'Albania', 'Algeria', 'American Samoa', 'Andorra',
+      'Angola', 'Anguilla', 'Argentina', 'Australia', 'Austria',
+      'Belgium', 'Brazil', 'Canada', 'China', 'Denmark',
+      'Finland', 'France', 'Germany', 'India', 'Ireland',
+      'Italy', 'Japan', 'Mexico', 'Netherlands', 'New Zealand',
+      'Norway', 'Singapore', 'South Africa', 'South Korea', 'Spain',
+      'Sweden', 'Switzerland', 'United Arab Emirates', 'United Kingdom', 'United States'
+    ];
+
+    const GEOFENCES_LIST = [
+      'HQ Corporate Campus Fence',
+      'EMEA Regional Office Perimeter',
+      'APAC Operations Center Fence',
+      'North America R&D Hub'
+    ];
+
+    const GRANT_SPECIFICATIONS = [
+      'Require Password',
+      'Require Multifactor Authentication',
+      'Password Change + Multifactor Authentication'
+    ];
+
+    const TIME_UNITS = ['Minutes', 'Hours', 'Days'];
+
+    const MOCK_USERS = [
+      { id: 'u1', name: 'Siva K', username: 'sivakrishnan.m@mitsogo.com', type: 'User', source: 'Hexnode IDP', status: 'Pending', createdOn: '12/10/2026 09:14' },
+      { id: 'u2', name: 'Akshay K', username: 'akshay.kiran@mitsogo.com', type: 'User', source: 'Hexnode IDP', status: 'Pending', createdOn: '12/10/2026 09:20' },
+      { id: 'u3', name: 'admin', username: 'admin@hexnodeidp.com', type: 'User', source: 'System', status: 'Active', createdOn: '01/10/2026 08:00' },
+      { id: 'u4', name: 'Karthik P', username: 'karthik.prasad@mitsogo.com', type: 'User', source: 'Hexnode IDP', status: 'Active', createdOn: '13/10/2026 11:05' },
+      { id: 'u5', name: 'Madhav R', username: 'samplecompanyportal@gmail.com', type: 'User', source: 'Google Workspace', status: 'Active', createdOn: '14/10/2026 14:22' },
+      { id: 'u6', name: 'Hexnode Tech Doc Team', username: 'hexnodetechdocteam@gmail.com', type: 'User', source: 'Google Workspace', status: 'Active', createdOn: '14/10/2026 15:10' },
+      { id: 'u7', name: 'Janaki Sasikumar', username: 'ansa.antoo@mitsogo.com', type: 'User', source: 'Hexnode IDP', status: 'Pending', createdOn: '15/10/2026 10:40' },
+      { id: 'u8', name: 'test user', username: '22ct026@gmail.com', type: 'User', source: 'Hexnode IDP', status: 'Pending', createdOn: '16/10/2026 16:12' },
+      { id: 'u9', name: 'Sarabhind Sabari', username: 'sarabhind.sabari@mitsogo.com', type: 'User', source: 'Hexnode IDP', status: 'Active', createdOn: '17/10/2026 12:30' },
+      { id: 'u10', name: 'Ananya Nair', username: 'ananya.nair@mitsogo.com', type: 'User', source: 'Hexnode IDP', status: 'Active', createdOn: '18/10/2026 09:45' },
+      { id: 'u11', name: 'Rahul Menon', username: 'rahul.menon@mitsogo.com', type: 'User', source: 'Active Directory', status: 'Active', createdOn: '18/10/2026 11:18' },
+      { id: 'u12', name: 'Divya Krishnan', username: 'divya.k@mitsogo.com', type: 'User', source: 'Hexnode IDP', status: 'Active', createdOn: '19/10/2026 13:50' },
+      { id: 'u13', name: 'Nikhil Varma', username: 'nikhil.varma@mitsogo.com', type: 'User', source: 'Active Directory', status: 'Pending', createdOn: '19/10/2026 15:02' },
+      { id: 'u14', name: 'Meera Pillai', username: 'meera.pillai@mitsogo.com', type: 'User', source: 'Hexnode IDP', status: 'Active', createdOn: '20/10/2026 10:11' },
+      { id: 'u15', name: 'Arjun Das', username: 'arjun.das@mitsogo.com', type: 'User', source: 'Google Workspace', status: 'Active', createdOn: '20/10/2026 14:33' },
+      { id: 'u16', name: 'Sneha Kurian', username: 'sneha.kurian@mitsogo.com', type: 'User', source: 'Hexnode IDP', status: 'Active', createdOn: '21/10/2026 08:55' },
+      { id: 'u17', name: 'DevOps Service Bot', username: 'devops-svc@hexnodeidp.com', type: 'User', source: 'System', status: 'Active', createdOn: '21/10/2026 09:05' },
+      { id: 'u18', name: 'Vishnu Raj', username: 'vishnu.raj@mitsogo.com', type: 'User', source: 'Hexnode IDP', status: 'Pending', createdOn: '21/10/2026 10:00' }
+    ];
+
+    const MOCK_GROUPS = [
+      { id: 'g1', name: 'Engineering & Product', username: 'eng-all@mitsogo.com', type: 'Group', source: 'Hexnode IDP', status: 'Active', createdOn: '05/10/2026 10:00' },
+      { id: 'g2', name: 'Executive Leadership', username: 'exec-team@mitsogo.com', type: 'Group', source: 'Active Directory', status: 'Active', createdOn: '05/10/2026 10:15' },
+      { id: 'g3', name: 'IT & Security Admins', username: 'secops@hexnodeidp.com', type: 'Group', source: 'System', status: 'Active', createdOn: '02/10/2026 09:00' },
+      { id: 'g4', name: 'External Contractors', username: 'contractors@mitsogo.com', type: 'Group', source: 'Hexnode IDP', status: 'Active', createdOn: '10/10/2026 14:20' }
+    ];
+
+    const MOCK_OUS = [
+      { id: 'ou1', name: 'Corporate / India / Kochi', username: 'OU=Kochi,OU=India,DC=mitsogo', type: 'OU', source: 'Active Directory', status: 'Active', createdOn: '03/10/2026 11:00' },
+      { id: 'ou2', name: 'Corporate / North America / San Francisco', username: 'OU=SF,OU=US,DC=mitsogo', type: 'OU', source: 'Active Directory', status: 'Active', createdOn: '03/10/2026 11:05' },
+      { id: 'ou3', name: 'Remote Workforce', username: 'OU=Remote,DC=hexnodeidp', type: 'OU', source: 'Hexnode IDP', status: 'Active', createdOn: '08/10/2026 16:30' }
+    ];
+
+    const MOCK_APPS = [
+      { id: 'app1', name: 'Salesforce CRM', protocol: 'SAML 2.0', category: 'CRM', status: 'Active' },
+      { id: 'app2', name: 'Google Workspace', protocol: 'OIDC', category: 'Productivity', status: 'Active' },
+      { id: 'app3', name: 'Microsoft 365', protocol: 'SAML 2.0', category: 'Productivity', status: 'Active' },
+      { id: 'app4', name: 'Slack Enterprise Grid', protocol: 'SAML 2.0', category: 'Communication', status: 'Active' },
+      { id: 'app5', name: 'GitHub Enterprise', protocol: 'OIDC', category: 'Developer Tools', status: 'Active' },
+      { id: 'app6', name: 'AWS IAM Identity Center', protocol: 'SAML 2.0', category: 'Cloud Infrastructure', status: 'Active' },
+      { id: 'app7', name: 'Jira & Confluence Cloud', protocol: 'SAML 2.0', category: 'Project Management', status: 'Active' },
+      { id: 'app8', name: 'Zoom Workplace', protocol: 'OIDC', category: 'Communication', status: 'Active' }
+    ];
+
+    const POLICY_TEMPLATES = [
+      {
+        id: 'tpl-1',
+        name: 'Require MFA for External Access',
+        description: 'Enforce Multifactor Authentication for all users signing in outside trusted corporate IP ranges.',
+        policyType: 'User Policy',
+        preset: {
+          platforms: ['Android', 'iOS', 'macOS', 'Windows'],
+          deviceState: 'Browser context signals',
+          grantMode: 'Grant Access',
+          accessSpec: 'Require Multifactor Authentication'
+        }
+      },
+      {
+        id: 'tpl-2',
+        name: 'Block Unmanaged Devices on Cloud Apps',
+        description: 'Restrict enterprise SaaS access exclusively to devices enrolled and managed by Hexnode UEM.',
+        policyType: 'App Sign In',
+        preset: {
+          platforms: ['Android', 'iOS', 'macOS', 'Windows'],
+          deviceState: 'Managed By UEM',
+          grantMode: 'Grant Access',
+          accessSpec: 'Require Password'
+        }
+      },
+      {
+        id: 'tpl-3',
+        name: 'Strict Admin Session & Password Hygiene',
+        description: 'Require password change + MFA with 8-hour session limits and non-persistent browser sessions.',
+        policyType: 'User Policy',
+        preset: {
+          platforms: ['macOS', 'Windows'],
+          deviceState: 'Managed By UEM',
+          grantMode: 'Grant Access',
+          accessSpec: 'Password Change + Multifactor Authentication'
+        }
+      }
+    ];
+
+    // -----------------------------
+    // 2. APPLICATION STATE
+    // -----------------------------
+    function createDefaultDraft(policyType = 'User Policy', titleNumber = 2) {
+      return {
+        id: null,
+        name: `Untitled Policy ${titleNumber}`,
+        version: '1.0',
+        policyType: policyType, // 'User Policy' | 'App Sign In'
+        status: 'Active',
+        conditions: {
+          deviceTrust: {
+            platforms: [],
+            deviceState: ''
+          },
+          geoRestriction: {
+            included: [], // { id, name, type: 'Country' | 'Fence', mode: 'Included' }
+            excluded: []  // { id, name, type: 'Country' | 'Fence', mode: 'Excluded' }
+          },
+          network: {
+            includedMode: 'Any IP', // 'Any IP' | 'Specific IP'
+            includedIPs: [],        // { id, ip, type: 'Single IP' | 'CIDR Range', mode: 'Included' }
+            excludedIPs: []         // { id, ip, type: 'Single IP' | 'CIDR Range', mode: 'Excluded' }
+          }
+        },
+        grantControls: {
+          mode: 'Block Access', // 'Grant Access' | 'Block Access'
+          accessSpecification: '' // '' | 'Require Password' | 'Require Multifactor Authentication' | 'Password Change + Multifactor Authentication'
+        },
+        sessionControls: {
+          sessionTimeoutMode: 'Every', // 'Every' | 'Never'
+          sessionTimeoutValue: 24,
+          sessionTimeoutUnit: 'Hours',
+          idleTimeMode: 'Set Time Limit', // 'No time limit' | 'Set Time Limit'
+          idleTimeValue: 60,
+          idleTimeUnit: 'Minutes',
+          persistentBrowser: 'Always Persistent' // 'Always Persistent' | 'Never Persistent'
+        },
+        assignment: {
+          included: [], // array of user/group/ou objects
+          excluded: []
+        },
+        targetResources: {
+          scope: 'Selected Apps', // 'All Cloud Apps' | 'Selected Apps'
+          included: [],
+          excluded: []
+        }
+      };
+    }
+
+    const state = {
+      topNav: 'Security', // 'Directory' | 'Applications' | 'Security' | 'Settings' | 'Reports'
+      view: 'list', // 'list' | 'wizard'
+      listTab: 'Policies', // 'Policies' | 'Templates' | 'Archive'
+      searchQuery: '',
+      pageSize: 20,
+      sortField: null,
+      sortAsc: true,
+      selectedPolicyIds: [],
+
+      // Dropdown & Modal flags
+      newPolicyDropdownOpen: false,
+      manageDropdownOpen: false,
+      policyTypeModalOpen: false,
+      hoveredPolicyType: null,
+      assistChatOpen: false,
+      assistMessages: [
+        { from: 'bot', text: 'Hi! I am Hexnode IDP Assistant. Need help configuring a Conditional Access policy or evaluating zero-trust rules?' }
+      ],
+
+      // Existing Policies (matches Screenshot 1 exactly)
+      policies: [
+        {
+          id: 'pol-1',
+          name: 'trial CA_u',
+          version: '1.0',
+          policyType: 'User Policy',
+          status: 'Active',
+          createdTime: '21/10/2026 10:23',
+          lastUpdated: '21/10/2026 10:23',
+          data: {
+            ...createDefaultDraft('User Policy', 1),
+            name: 'trial CA_u',
+            conditions: {
+              deviceTrust: { platforms: ['Android', 'Windows'], deviceState: 'Managed By UEM' },
+              geoRestriction: { included: [{ id: 'c-in', name: 'India', type: 'Country', mode: 'Included' }], excluded: [] },
+              network: { includedMode: 'Any IP', includedIPs: [], excludedIPs: [] }
+            },
+            grantControls: { mode: 'Grant Access', accessSpecification: 'Require Multifactor Authentication' }
+          }
+        },
+        {
+          id: 'pol-2',
+          name: 'Untitled Policy',
+          version: '1.1',
+          policyType: 'App Sign In',
+          status: 'Active',
+          createdTime: '14/10/2026 15:35',
+          lastUpdated: '14/10/2026 15:38',
+          data: {
+            ...createDefaultDraft('App Sign In', 1),
+            name: 'Untitled Policy',
+            conditions: {
+              deviceTrust: { platforms: ['macOS'], deviceState: 'Browser context signals' },
+              geoRestriction: { included: [], excluded: [] },
+              network: {
+                includedMode: 'Specific IP',
+                includedIPs: [{ id: 'ip-init', ip: '192.168.10.0/24', type: 'CIDR Range', mode: 'Included' }],
+                excludedIPs: []
+              }
+            },
+            grantControls: { mode: 'Grant Access', accessSpecification: 'Password Change + Multifactor Authentication' },
+            targetResources: { scope: 'Selected Apps', included: [MOCK_APPS[0], MOCK_APPS[1]], excluded: [] }
+          }
+        }
+      ],
+      archivedPolicies: [],
+
+      // Wizard state
+      wizardStep: 1, // 1..5 (User Policy) or 1..6 (App Sign In)
+      editingTitle: false,
+      draft: createDefaultDraft('User Policy', 2),
+
+      // Step 1 sub-navigation & popovers
+      conditionSubTab: 'Device Trust', // 'Device Trust' | 'Geo Restriction' | 'Network'
+      platformDropdownOpen: false,
+      platformSearch: '',
+      deviceStateDropdownOpen: false,
+      geoTab: 'Included', // 'Included' | 'Excluded'
+      countryPopoverOpen: false,
+      countrySearch: '',
+      fencePopoverOpen: false,
+      networkTab: 'Included', // 'Included' | 'Excluded'
+      ipInput: '',
+
+      // Step 2 dropdown
+      accessSpecDropdownOpen: false,
+
+      // Step 3 dropdowns
+      sessionUnitDropdownOpen: false,
+      idleUnitDropdownOpen: false,
+
+      // Step 4 Assignment
+      assignmentCategory: 'All', // 'All' | 'Users' | 'Groups' | "OU's"
+      assignmentTab: 'Included', // 'Included' | 'Excluded'
+      assignmentSearch: '',
+      addEntityDropdownOpen: false,
+      addEntityModalType: null, // null | 'Users' | 'Groups' | "OU's"
+      modalEntitySearch: '',
+      modalSelectedIds: [],
+
+      // Step 5 (App Sign In) Target Resources
+      targetTab: 'Included',
+      targetSearch: '',
+      addAppModalOpen: false,
+      modalAppSearch: '',
+      modalSelectedAppIds: [],
+
+      // Final Review sub-tab
+      reviewSubTab: 'Conditions' // 'Conditions' | 'Grant Controls' | 'Session Controls' | 'Assignment' | 'Target Resources'
+    };
+
+    // -----------------------------
+    // 3. HELPER UTILITIES
+    // -----------------------------
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-600 text-white'
+        : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-[#0B5ED7] text-white';
+      el.className = `${colors} px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-0 opacity-100 pointer-events-auto`;
+      el.innerHTML = `
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        <span>${escapeHtml(message)}</span>
+      `;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function formatNowTimestamp() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function getWizardSteps() {
+      if (state.draft.policyType === 'App Sign In') {
+        return [
+          { num: 1, label: 'Conditions' },
+          { num: 2, label: 'Grant Controls' },
+          { num: 3, label: 'Session Controls' },
+          { num: 4, label: 'Assignment' },
+          { num: 5, label: 'Target Resources' },
+          { num: 6, label: 'Review' }
+        ];
+      }
+      return [
+        { num: 1, label: 'Conditions' },
+        { num: 2, label: 'Grant Controls' },
+        { num: 3, label: 'Session Controls' },
+        { num: 4, label: 'Assignment' },
+        { num: 5, label: 'Review' }
+      ];
+    }
+
+    function isNextButtonDisabled() {
+      const steps = getWizardSteps();
+      const reviewStepNum = steps[steps.length - 1].num;
+      if (state.wizardStep === reviewStepNum) return false;
+
+      // Step 1 validation: if Device Platforms are selected, Device State is required (Screenshot 6)
+      if (state.wizardStep === 1) {
+        if (state.draft.conditions.deviceTrust.platforms.length > 0 && !state.draft.conditions.deviceTrust.deviceState) {
+          return true;
+        }
+      }
+      // Step 2 validation: if Grant Access is selected, Access Specification is required (Screenshot 12)
+      if (state.wizardStep === 2) {
+        if (state.draft.grantControls.mode === 'Grant Access' && !state.draft.grantControls.accessSpecification) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function closeAllPopovers() {
+      state.newPolicyDropdownOpen = false;
+      state.manageDropdownOpen = false;
+      state.platformDropdownOpen = false;
+      state.deviceStateDropdownOpen = false;
+      state.countryPopoverOpen = false;
+      state.fencePopoverOpen = false;
+      state.accessSpecDropdownOpen = false;
+      state.sessionUnitDropdownOpen = false;
+      state.idleUnitDropdownOpen = false;
+      state.addEntityDropdownOpen = false;
+    }
+
+    // -----------------------------
+    // 4. SVG ICONS (EXACT 1.5PX STROKE)
+    // -----------------------------
+    const Icons = {
+      search: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>`,
+      bell: `<svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>`,
+      help: `<svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M9.5 9.5a2.5 2.5 0 014.8.8c0 1.7-2.3 2.2-2.3 3.7"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor" stroke="none"/></svg>`,
+      policyDoc: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v11a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5M9 13h6M9 17h4"/></svg>`,
+      shieldCheck: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z"/><circle cx="12" cy="11" r="2.2"/></svg>`,
+      chevronDown: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>`,
+      chevronUp: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 15l-6-6-6 6"/></svg>`,
+      chevronRight: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>`,
+      sliders: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>`,
+      sortArrows: `<svg class="w-3 h-3 text-slate-400 inline-block ml-1" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4M16 15l-4 4-4-4"/></svg>`,
+      userIcon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path stroke-linecap="round" d="M5 19.5c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8"/></svg>`,
+      appDocIcon: `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v11a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5M9 12h6M9 16h6"/></svg>`,
+      pencil: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.2 5.2l3.6 3.6M4 20h4.5L19.8 8.7a1.5 1.5 0 000-2.1l-2.4-2.4a1.5 1.5 0 00-2.1 0L4 15.5V20z"/></svg>`,
+      info: `<svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg>`,
+      eye: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>`,
+      check: `<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`,
+      close: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>`,
+      plus: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>`,
+      phone: `<svg class="w-3.5 h-3.5 text-gray-600" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h2.6a1 1 0 01.95.68l1.1 3.3a1 1 0 01-.27 1.05l-1.5 1.5a15 15 0 006.6 6.6l1.5-1.5a1 1 0 011.05-.27l3.3 1.1a1 1 0 01.68.95V19a2 2 0 01-2 2h-1C9.7 21 3 14.3 3 6V5z"/></svg>`,
+      mail: `<svg class="w-3.5 h-3.5 text-gray-600" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 7l9 6 9-6"/></svg>`,
+      emptyIllustration: `
+        <svg class="w-12 h-12 mx-auto mb-2.5" viewBox="0 0 64 64" fill="none">
+          <rect x="14" y="10" width="28" height="36" rx="3" fill="#F3F4F6" stroke="#D1D5DB" stroke-width="1.5"/>
+          <path d="M20 20h14M20 26h10M20 32h8" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="40" cy="38" r="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.8"/>
+          <path d="M47 45l6 6" stroke="#93C5FD" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="37.5" cy="36.5" r="1" fill="#64748B"/>
+          <circle cx="42.5" cy="36.5" r="1" fill="#64748B"/>
+          <path d="M37.5 41c1.2-1.2 3.8-1.2 5 0" stroke="#64748B" stroke-width="1.3" stroke-linecap="round"/>
+        </svg>
+      `,
+      hexnodeFabLogo: `
+        <svg class="w-6 h-6" viewBox="0 0 32 32" fill="none">
+          <path d="M8 9C11 6 15 10 16 16C17 22 21 26 24 23C27 20 23 16 16 16C9 16 5 12 8 9Z" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M24 9C21 6 17 10 16 16C15 22 11 26 8 23C5 20 9 16 16 16C23 16 27 12 24 9Z" stroke="#60A5FA" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      `
+    };
+
+    // -----------------------------
+    // 5. EVENT HANDLERS / ACTIONS
+    // -----------------------------
+    function setTopNav(nav) {
+      closeAllPopovers();
+      state.topNav = nav;
+      if (nav === 'Security') {
+        state.view = 'list';
+      }
+      render();
+    }
+
+    function openCreatePolicyModal() {
+      closeAllPopovers();
+      state.policyTypeModalOpen = true;
+      state.hoveredPolicyType = null;
+      render();
+    }
+
+    function startNewPolicy(policyType) {
+      closeAllPopovers();
+      state.policyTypeModalOpen = false;
+      const nextNum = state.policies.length + state.archivedPolicies.length + 1;
+      state.draft = createDefaultDraft(policyType, nextNum);
+      state.wizardStep = 1;
+      state.conditionSubTab = 'Device Trust';
+      state.geoTab = 'Included';
+      state.networkTab = 'Included';
+      state.assignmentCategory = 'All';
+      state.assignmentTab = 'Included';
+      state.reviewSubTab = 'Conditions';
+      state.editingTitle = false;
+      state.view = 'wizard';
+      render();
+    }
+
+    function startFromTemplate(tplId) {
+      const tpl = POLICY_TEMPLATES.find(t => t.id === tplId);
+      if (!tpl) return;
+      closeAllPopovers();
+      state.draft = createDefaultDraft(tpl.policyType, state.policies.length + 1);
+      state.draft.name = tpl.name;
+      state.draft.conditions.deviceTrust.platforms = [...tpl.preset.platforms];
+      state.draft.conditions.deviceTrust.deviceState = tpl.preset.deviceState;
+      state.draft.grantControls.mode = tpl.preset.grantMode;
+      state.draft.grantControls.accessSpecification = tpl.preset.accessSpec;
+      state.wizardStep = 1;
+      state.conditionSubTab = 'Device Trust';
+      state.view = 'wizard';
+      showToast(`Loaded template "${tpl.name}"`);
+      render();
+    }
+
+    function openExistingPolicyInReview(policyId) {
+      const pol = state.policies.find(p => p.id === policyId);
+      if (!pol) return;
+      closeAllPopovers();
+      state.draft = JSON.parse(JSON.stringify(pol.data));
+      state.draft.id = pol.id;
+      state.draft.name = pol.name;
+      state.draft.policyType = pol.policyType;
+      const steps = getWizardSteps();
+      state.wizardStep = steps[steps.length - 1].num; // Jump directly to Review Mode
+      state.reviewSubTab = 'Conditions';
+      state.view = 'wizard';
+      render();
+    }
+
+    function wizardNext() {
+      if (isNextButtonDisabled()) return;
+      closeAllPopovers();
+      const steps = getWizardSteps();
+      const maxStep = steps[steps.length - 1].num;
+      if (state.wizardStep < maxStep) {
+        state.wizardStep += 1;
+        if (state.wizardStep === maxStep) {
+          state.reviewSubTab = 'Conditions';
+        }
+        render();
+      } else {
+        savePolicy();
+      }
+    }
+
+    function wizardPrevious() {
+      closeAllPopovers();
+      if (state.wizardStep > 1) {
+        state.wizardStep -= 1;
+        render();
+      }
+    }
+
+    function jumpToStep(stepNum) {
+      if (stepNum <= state.wizardStep) {
+        closeAllPopovers();
+        state.wizardStep = stepNum;
+        render();
+      }
+    }
+
+    function savePolicy() {
+      const now = formatNowTimestamp();
+      const finalName = state.draft.name.trim() || 'Untitled Policy';
+      state.draft.name = finalName;
+
+      if (state.draft.id) {
+        const idx = state.policies.findIndex(p => p.id === state.draft.id);
+        if (idx !== -1) {
+          const oldVer = parseFloat(state.policies[idx].version) || 1.0;
+          state.policies[idx] = {
+            ...state.policies[idx],
+            name: finalName,
+            version: (oldVer + 0.1).toFixed(1),
+            policyType: state.draft.policyType,
+            lastUpdated: now,
+            data: JSON.parse(JSON.stringify(state.draft))
+          };
+          showToast(`Policy "${finalName}" updated successfully.`);
+        }
+      } else {
+        const newId = 'pol-' + Date.now();
+        state.draft.id = newId;
+        state.policies.unshift({
+          id: newId,
+          name: finalName,
+          version: '1.0',
+          policyType: state.draft.policyType,
+          status: 'Active',
+          createdTime: now,
+          lastUpdated: now,
+          data: JSON.parse(JSON.stringify(state.draft))
+        });
+        showToast(`Policy "${finalName}" saved and activated.`);
+      }
+      state.view = 'list';
+      state.listTab = 'Policies';
+      render();
+    }
+
+    function togglePlatform(platform) {
+      const list = state.draft.conditions.deviceTrust.platforms;
+      const idx = list.indexOf(platform);
+      if (idx === -1) {
+        list.push(platform);
+      } else {
+        list.splice(idx, 1);
+      }
+      if (list.length === 0) {
+        state.draft.conditions.deviceTrust.deviceState = '';
+      }
+      render();
+    }
+
+    function selectAllPlatforms() {
+      state.draft.conditions.deviceTrust.platforms = [...DEVICE_PLATFORMS];
+      render();
+    }
+
+    function clearAllPlatforms() {
+      state.draft.conditions.deviceTrust.platforms = [];
+      state.draft.conditions.deviceTrust.deviceState = '';
+      render();
+    }
+
+    function toggleGeoLocation(name, locType) {
+      const targetList = state.geoTab === 'Included'
+        ? state.draft.conditions.geoRestriction.included
+        : state.draft.conditions.geoRestriction.excluded;
+      const idx = targetList.findIndex(item => item.name === name && item.type === locType);
+      if (idx === -1) {
+        targetList.push({
+          id: `${locType}-${name}`,
+          name,
+          type: locType,
+          mode: state.geoTab
+        });
+      } else {
+        targetList.splice(idx, 1);
+      }
+      render();
+    }
+
+    function selectAllCountries() {
+      const targetList = state.geoTab === 'Included'
+        ? state.draft.conditions.geoRestriction.included
+        : state.draft.conditions.geoRestriction.excluded;
+      COUNTRIES_LIST.forEach(country => {
+        if (!targetList.some(i => i.name === country && i.type === 'Country')) {
+          targetList.push({
+            id: `Country-${country}`,
+            name: country,
+            type: 'Country',
+            mode: state.geoTab
+          });
+        }
+      });
+      render();
+    }
+
+    function clearAllCountries() {
+      if (state.geoTab === 'Included') {
+        state.draft.conditions.geoRestriction.included = state.draft.conditions.geoRestriction.included.filter(i => i.type !== 'Country');
+      } else {
+        state.draft.conditions.geoRestriction.excluded = state.draft.conditions.geoRestriction.excluded.filter(i => i.type !== 'Country');
+      }
+      render();
+    }
+
+    function addNetworkIP() {
+      const val = state.ipInput.trim();
+      if (!val) return;
+      const ipType = val.includes('/') || val.includes('-') ? 'CIDR Range' : 'Single IP';
+      if (state.networkTab === 'Included') {
+        state.draft.conditions.network.includedIPs.push({
+          id: 'ip-' + Date.now(),
+          ip: val,
+          type: ipType,
+          mode: 'Included'
+        });
+      } else {
+        state.draft.conditions.network.excludedIPs.push({
+          id: 'ip-' + Date.now(),
+          ip: val,
+          type: ipType,
+          mode: 'Excluded'
+        });
+      }
+      state.ipInput = '';
+      render();
+    }
+
+    function removeNetworkIP(tab, id) {
+      if (tab === 'Included') {
+        state.draft.conditions.network.includedIPs = state.draft.conditions.network.includedIPs.filter(x => x.id !== id);
+      } else {
+        state.draft.conditions.network.excludedIPs = state.draft.conditions.network.excludedIPs.filter(x => x.id !== id);
+      }
+      render();
+    }
+
+    function openAddEntityModal(type) {
+      closeAllPopovers();
+      state.addEntityModalType = type; // 'Users' | 'Groups' | "OU's"
+      state.modalEntitySearch = '';
+      const existing = state.assignmentTab === 'Included'
+        ? state.draft.assignment.included
+        : state.draft.assignment.excluded;
+      state.modalSelectedIds = existing.map(e => e.id);
+      render();
+    }
+
+    function confirmAddEntities() {
+      const pool = state.addEntityModalType === 'Users'
+        ? MOCK_USERS
+        : state.addEntityModalType === 'Groups'
+          ? MOCK_GROUPS
+          : MOCK_OUS;
+
+      const targetKey = state.assignmentTab === 'Included' ? 'included' : 'excluded';
+      // Keep entities of other types, replace current modal type with checked items
+      const otherTypes = state.draft.assignment[targetKey].filter(item => {
+        if (state.addEntityModalType === 'Users') return item.type !== 'User';
+        if (state.addEntityModalType === 'Groups') return item.type !== 'Group';
+        return item.type !== 'OU';
+      });
+      const chosen = pool.filter(item => state.modalSelectedIds.includes(item.id));
+      state.draft.assignment[targetKey] = [...otherTypes, ...chosen];
+      state.addEntityModalType = null;
+      render();
+    }
+
+    function openAddAppModal() {
+      closeAllPopovers();
+      state.addAppModalOpen = true;
+      state.modalAppSearch = '';
+      const existing = state.targetTab === 'Included'
+        ? state.draft.targetResources.included
+        : state.draft.targetResources.excluded;
+      state.modalSelectedAppIds = existing.map(a => a.id);
+      render();
+    }
+
+    function confirmAddApps() {
+      const targetKey = state.targetTab === 'Included' ? 'included' : 'excluded';
+      state.draft.targetResources[targetKey] = MOCK_APPS.filter(a => state.modalSelectedAppIds.includes(a.id));
+      state.addAppModalOpen = false;
+      render();
+    }
+
+    function handleManageBulkAction(action) {
+      closeAllPopovers();
+      if (state.selectedPolicyIds.length === 0) {
+        showToast('Select at least one policy checkbox first.', 'info');
+        render();
+        return;
+      }
+      if (action === 'Activate' || action === 'Deactivate') {
+        const newStatus = action === 'Activate' ? 'Active' : 'Inactive';
+        state.policies.forEach(p => {
+          if (state.selectedPolicyIds.includes(p.id)) {
+            p.status = newStatus;
+            p.lastUpdated = formatNowTimestamp();
+          }
+        });
+        showToast(`Updated ${state.selectedPolicyIds.length} policy(s) to ${newStatus}.`);
+      } else if (action === 'Archive') {
+        const toArchive = state.policies.filter(p => state.selectedPolicyIds.includes(p.id));
+        state.archivedPolicies.push(...toArchive);
+        state.policies = state.policies.filter(p => !state.selectedPolicyIds.includes(p.id));
+        showToast(`Archived ${toArchive.length} policy(s).`);
+      } else if (action === 'Delete') {
+        const count = state.selectedPolicyIds.length;
+        state.policies = state.policies.filter(p => !state.selectedPolicyIds.includes(p.id));
+        showToast(`Deleted ${count} policy(s).`);
+      }
+      state.selectedPolicyIds = [];
+      render();
+    }
+
+    function sendAssistPrompt(text) {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      state.assistMessages.push({ from: 'user', text: trimmed });
+      let reply = 'You can configure Device Trust, Geo Restrictions, and IP Network rules in Step 1, then enforce MFA or Block Access in Step 2.';
+      if (trimmed.toLowerCase().includes('mfa')) {
+        reply = 'To require MFA: go to Step 2 (Grant Controls), select "Grant Access", and choose "Require Multifactor Authentication" from Access Specification.';
+      } else if (trimmed.toLowerCase().includes('app')) {
+        reply = 'App Sign-In policies include an extra Step 5 (Target Resources) where you can scope enforcement to specific SAML/OIDC applications like Salesforce or Google Workspace.';
+      }
+      state.assistMessages.push({ from: 'bot', text: reply });
+      render();
+    }
+
+    // -----------------------------
+    // 6. RENDERERS: GLOBAL HEADER & FOOTER
+    // -----------------------------
+    function renderTopNavbar() {
+      const navItems = ['Directory', 'Applications', 'Security', 'Settings', 'Reports'];
+      return `
+        <header class="h-14 bg-white border-b border-gray-200 px-5 flex items-center justify-between shrink-0 z-20">
+          <div class="flex items-center h-full gap-9">
+            <!-- Brand Wordmark -->
+            <button onclick="setTopNav('Security')" class="flex items-baseline tracking-tight text-[#111827] focus:outline-none">
+              <span class="text-[21px] font-black tracking-[-0.04em]">hexnode</span>
+              <span class="text-[20px] font-semibold tracking-[-0.02em] ml-1 text-[#1F2937]">idp</span>
+            </button>
+
+            <!-- Primary Nav Tabs -->
+            <nav class="hidden sm:flex items-center h-full gap-7">
+              ${navItems.map(item => {
+                const isActive = state.topNav === item;
+                return `
+                  <button
+                    onclick="setTopNav('${item}')"
+                    class="h-full inline-flex items-center text-[14px] transition-colors relative ${
+                      isActive
+                        ? 'text-[#0B5ED7] font-medium'
+                        : 'text-[#1F2937] hover:text-[#0B5ED7] font-normal'
+                    }"
+                  >
+                    ${item}
+                    ${isActive ? '<span class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#0B5ED7] rounded-t"></span>' : ''}
+                  </button>
+                `;
+              }).join('')}
+            </nav>
+          </div>
+
+          <!-- Top-Right Utility Icons -->
+          <div class="flex items-center gap-4 text-[#374151]">
+            <button onclick="showToast('Global search ready — type in any table search box.', 'info')" title="Search" class="p-1.5 rounded-full hover:bg-gray-100 transition">
+              ${Icons.search}
+            </button>
+            <button onclick="showToast('No new security alerts.', 'info')" title="Notifications" class="p-1.5 rounded-full hover:bg-gray-100 transition">
+              ${Icons.bell}
+            </button>
+            <button onclick="showToast('Hexnode IDP Documentation & Support Center', 'info')" title="Help" class="p-1.5 rounded-full hover:bg-gray-100 transition">
+              ${Icons.help}
+            </button>
+            <!-- Profile Avatar -->
+            <button onclick="showToast('Signed in as admin@hexnodeidp.com', 'info')" title="Admin Profile" class="w-7 h-7 rounded-full bg-gray-200 overflow-hidden flex items-center justify-center border border-gray-300">
+              <svg class="w-5 h-5 text-gray-500 mt-1" fill="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderFooter() {
+      return `
+        <footer class="h-10 bg-white border-t border-gray-200 px-5 flex flex-wrap items-center justify-between text-[12px] text-[#374151] shrink-0">
+          <div>Copyright © 2026 Mitsogo Inc. All Rights Reserved.</div>
+          <div class="flex items-center gap-4">
+            <a href="tel:+14156367555" class="inline-flex items-center gap-1.5 hover:text-[#0B5ED7] transition">
+              ${Icons.phone}
+              <span>+1-415-636-7555</span>
+            </a>
+            <span class="h-3.5 w-px bg-gray-300"></span>
+            <a href="mailto:idp-support@hexnode.com" class="inline-flex items-center gap-1.5 hover:text-[#0B5ED7] transition">
+              ${Icons.mail}
+              <span>idp-support@hexnode.com</span>
+            </a>
+          </div>
+        </footer>
+      `;
+    }
+
+    function renderFloatingAssistant() {
+      return `
+        <div class="fixed bottom-12 right-5 z-40">
+          ${state.assistChatOpen ? `
+            <div class="mb-3 w-80 bg-white border border-gray-200 rounded-xl shadow-2xl overflow-hidden">
+              <div class="bg-[#0B5ED7] text-white px-4 py-3 flex items-center justify-between">
+                <div class="flex items-center gap-2 text-sm font-semibold">
+                  ${Icons.hexnodeFabLogo}
+                  <span>Hexnode IDP Assist</span>
+                </div>
+                <button onclick="state.assistChatOpen = false; render();" class="text-white/80 hover:text-white">
+                  ${Icons.close}
+                </button>
+              </div>
+              <div class="p-3.5 max-h-60 overflow-y-auto space-y-2.5 text-xs bg-gray-50">
+                ${state.assistMessages.map(m => `
+                  <div class="${m.from === 'user' ? 'ml-8 bg-[#0B5ED7] text-white' : 'mr-6 bg-white border border-gray-200 text-gray-700'} p-2.5 rounded-lg shadow-xs">
+                    ${escapeHtml(m.text)}
+                  </div>
+                `).join('')}
+              </div>
+              <form onsubmit="event.preventDefault(); const inp = this.querySelector('input'); sendAssistPrompt(inp.value); inp.value='';" class="p-2.5 border-t border-gray-200 bg-white flex gap-2">
+                <input type="text" placeholder="Ask about Conditional Access..." class="flex-1 text-xs border border-gray-300 rounded-md px-2.5 py-1.5 focus:outline-none focus:border-[#0B5ED7]" />
+                <button type="submit" class="px-3 py-1.5 bg-[#0B5ED7] text-white text-xs font-medium rounded-md hover:bg-[#094DB1]">Send</button>
+              </form>
+            </div>
+          ` : ''}
+          <button
+            onclick="state.assistChatOpen = !state.assistChatOpen; render();"
+            title="Hexnode IDP Assistant"
+            class="w-12 h-12 rounded-full bg-black hover:bg-neutral-900 shadow-lg flex items-center justify-center transition-transform hover:scale-105 ml-auto"
+          >
+            ${Icons.hexnodeFabLogo}
+          </button>
+        </div>
+      `;
+    }
+
+    // -----------------------------
+    // 7. RENDERERS: CONDITIONAL ACCESS LIST VIEW (SCREENSHOTS 1–3, 18)
+    // -----------------------------
+    function renderListView() {
+      if (state.topNav !== 'Security') {
+        return `
+          <main class="flex-1 flex flex-col items-center justify-center p-8 bg-white">
+            <div class="max-w-md text-center border border-gray-200 rounded-xl p-8">
+              <div class="w-12 h-12 rounded-full bg-[#EFF6FF] text-[#0B5ED7] mx-auto mb-3 flex items-center justify-center">
+                ${Icons.shieldCheck}
+              </div>
+              <h2 class="text-lg font-semibold text-gray-900 mb-1">${escapeHtml(state.topNav)}</h2>
+              <p class="text-sm text-gray-500 mb-5">This module is part of the Hexnode IDP suite. Return to Security to manage Conditional Access policies.</p>
+              <button onclick="setTopNav('Security')" class="px-4 py-2 bg-[#0B5ED7] hover:bg-[#094DB1] text-white text-sm font-medium rounded-md transition">
+                Back to Conditional Access
+              </button>
+            </div>
+          </main>
+        `;
+      }
+
+      // Filter & Sort policies
+      const sourceList = state.listTab === 'Archive' ? state.archivedPolicies : state.policies;
+      let filtered = sourceList.filter(p =>
+        p.name.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
+        p.policyType.toLowerCase().includes(state.searchQuery.toLowerCase())
+      );
+
+      if (state.sortField) {
+        filtered = [...filtered].sort((a, b) => {
+          const valA = String(a[state.sortField] || '').toLowerCase();
+          const valB = String(b[state.sortField] || '').toLowerCase();
+          return state.sortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        });
+      }
+
+      const visibleRows = filtered.slice(0, state.pageSize);
+      const allVisibleChecked = visibleRows.length > 0 && visibleRows.every(r => state.selectedPolicyIds.includes(r.id));
+
+      return `
+        <div class="flex-1 flex flex-col md:flex-row bg-white">
+          <!-- Left Sidebar (Screenshots 1, 2, 3) -->
+          <aside class="w-full md:w-56 border-b md:border-b-0 md:border-r border-gray-200 bg-white shrink-0 py-3">
+            <div class="px-5 py-2.5 flex items-center gap-2.5 text-[14px] text-[#374151]">
+              <span class="text-gray-500">${Icons.policyDoc}</span>
+              <span>Policy</span>
+            </div>
+            <div class="px-3 mt-0.5">
+              <button
+                onclick="state.listTab = 'Policies'; render();"
+                class="w-full px-3 py-2.5 rounded-lg bg-[#EFF6FF] text-[#0B5ED7] font-medium text-[14px] flex items-center gap-2.5 text-left"
+              >
+                <span class="text-[#0B5ED7]">${Icons.shieldCheck}</span>
+                <span>Conditional Access</span>
+              </button>
+            </div>
+          </aside>
+
+          <!-- Main Content Area -->
+          <main class="flex-1 px-6 md:px-7 py-6 overflow-x-auto">
+            <h1 class="text-[20px] font-semibold text-[#111827] mb-5">Conditional Access</h1>
+
+            <!-- Horizontal Tabs: Policies | Templates | Archive -->
+            <div class="border-b border-gray-200 flex items-center gap-8 mb-5">
+              ${['Policies', 'Templates', 'Archive'].map(tab => {
+                const active = state.listTab === tab;
+                return `
+                  <button
+                    onclick="state.listTab = '${tab}'; state.selectedPolicyIds = []; render();"
+                    class="pb-2.5 text-[14px] relative transition-colors ${
+                      active ? 'text-[#0B5ED7] font-medium' : 'text-[#374151] hover:text-[#111827]'
+                    }"
+                  >
+                    ${tab}
+                    ${active ? '<span class="absolute bottom-0 left-0 right-0 h-[2px] bg-[#0B5ED7]"></span>' : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            ${state.listTab === 'Templates' ? renderTemplatesGrid() : `
+              <!-- Action Toolbar -->
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div class="flex items-center gap-3">
+                  <!-- New policy primary dropdown button -->
+                  <div class="relative">
+                    <button
+                      onclick="event.stopPropagation(); const next = !state.newPolicyDropdownOpen; closeAllPopovers(); state.newPolicyDropdownOpen = next; render();"
+                      class="bg-[#0B5ED7] hover:bg-[#094DB1] text-white text-[13.5px] font-medium px-4 py-2 rounded-md inline-flex items-center gap-2 transition"
+                    >
+                      <span>New policy</span>
+                      ${state.newPolicyDropdownOpen ? Icons.chevronUp : Icons.chevronDown}
+                    </button>
+
+                    ${state.newPolicyDropdownOpen ? `
+                      <div onclick="event.stopPropagation();" class="absolute left-0 mt-1.5 w-60 bg-white rounded-lg shadow-xl border border-gray-200 py-1.5 z-30">
+                        <button
+                          onclick="openCreatePolicyModal()"
+                          class="w-full px-4 py-2.5 text-left text-[13.5px] text-gray-800 hover:bg-gray-50 flex items-center gap-3"
+                        >
+                          <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                            <circle cx="10" cy="8" r="3.5"/>
+                            <path stroke-linecap="round" d="M4 19c1-2.8 3.2-4.2 6-4.2M17 11v6M14 14h6"/>
+                          </svg>
+                          <span>Create New Policy</span>
+                        </button>
+                        <button
+                          onclick="closeAllPopovers(); state.listTab = 'Templates'; render();"
+                          class="w-full px-4 py-2.5 text-left text-[13.5px] text-gray-800 hover:bg-gray-50 flex items-center gap-3"
+                        >
+                          <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                            <rect x="3" y="4" width="18" height="16" rx="2"/>
+                            <path stroke-linecap="round" d="M3 9h18M9 9v11"/>
+                          </svg>
+                          <span>Choose from template</span>
+                        </button>
+                      </div>
+                    ` : ''}
+                  </div>
+
+                  <!-- Manage secondary dropdown button -->
+                  <div class="relative">
+                    <button
+                      onclick="event.stopPropagation(); const next = !state.manageDropdownOpen; closeAllPopovers(); state.manageDropdownOpen = next; render();"
+                      class="bg-white border border-gray-300 hover:bg-gray-50 text-[#374151] text-[13.5px] px-4 py-2 rounded-md inline-flex items-center gap-2 transition"
+                    >
+                      <span>Manage</span>
+                      ${state.manageDropdownOpen ? Icons.chevronUp : Icons.chevronDown}
+                    </button>
+
+                    ${state.manageDropdownOpen ? `
+                      <div onclick="event.stopPropagation();" class="absolute left-0 mt-1.5 w-44 bg-white rounded-lg shadow-xl border border-gray-200 py-1.5 z-30 text-[13.5px]">
+                        ${state.listTab === 'Archive' ? `
+                          <button onclick="
+                            const restored = state.archivedPolicies.filter(p => state.selectedPolicyIds.includes(p.id));
+                            if (!restored.length) { showToast('Select archived policies to restore.', 'info'); closeAllPopovers(); render(); return; }
+                            state.policies.push(...restored);
+                            state.archivedPolicies = state.archivedPolicies.filter(p => !state.selectedPolicyIds.includes(p.id));
+                            state.selectedPolicyIds = [];
+                            closeAllPopovers();
+                            showToast('Restored selected policy(s).');
+                            render();
+                          " class="w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-50">Restore</button>
+                        ` : `
+                          <button onclick="handleManageBulkAction('Activate')" class="w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-50">Activate</button>
+                          <button onclick="handleManageBulkAction('Deactivate')" class="w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-50">Deactivate</button>
+                          <button onclick="handleManageBulkAction('Archive')" class="w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-50">Archive</button>
+                          <div class="my-1 border-t border-gray-100"></div>
+                          <button onclick="handleManageBulkAction('Delete')" class="w-full px-4 py-2 text-left text-red-600 hover:bg-red-50">Delete</button>
+                        `}
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+
+                <!-- Right Search & Column Filter -->
+                <div class="flex items-center gap-2">
+                  <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+                      ${Icons.search}
+                    </span>
+                    <input
+                      type="text"
+                      value="${escapeHtml(state.searchQuery)}"
+                      oninput="state.searchQuery = this.value; render();"
+                      placeholder="Search policies"
+                      class="w-64 pl-9 pr-3 py-1.5 text-[13.5px] border border-gray-200 rounded-md placeholder-gray-400 focus:outline-none focus:border-[#0B5ED7]"
+                    />
+                  </div>
+                  <button
+                    onclick="showToast('All 6 policy columns are currently visible.', 'info')"
+                    title="Customize Columns"
+                    class="w-9 h-9 border border-gray-200 rounded-md flex items-center justify-center text-gray-500 hover:bg-gray-50 transition"
+                  >
+                    ${Icons.sliders}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Policies Table -->
+              <div class="border border-gray-200 rounded-lg overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[760px]">
+                  <thead>
+                    <tr class="bg-[#F9FAFB] border-b border-gray-200 text-[12.5px] font-medium text-[#64748B]">
+                      <th class="py-3 pl-4 pr-2 w-12">
+                        <div class="inline-flex items-center gap-1">
+                          <input
+                            type="checkbox"
+                            ${allVisibleChecked ? 'checked' : ''}
+                            onchange="
+                              if (this.checked) {
+                                state.selectedPolicyIds = ${JSON.stringify(visibleRows.map(r => r.id))};
+                              } else {
+                                state.selectedPolicyIds = [];
+                              }
+                              render();
+                            "
+                            class="w-4 h-4 rounded border-gray-300 text-[#0B5ED7] focus:ring-0 cursor-pointer"
+                          />
+                          <span class="text-[10px] text-gray-500">▾</span>
+                        </div>
+                      </th>
+                      ${[
+                        { key: 'name', label: 'Policy Name' },
+                        { key: 'version', label: 'Version' },
+                        { key: 'policyType', label: 'Policy Type' },
+                        { key: 'status', label: 'Status' },
+                        { key: 'createdTime', label: 'Created Time' },
+                        { key: 'lastUpdated', label: 'Last Updated' }
+                      ].map(col => `
+                        <th
+                          onclick="
+                            if (state.sortField === '${col.key}') { state.sortAsc = !state.sortAsc; }
+                            else { state.sortField = '${col.key}'; state.sortAsc = true; }
+                            render();
+                          "
+                          class="py-3 px-4 border-l border-gray-200/80 cursor-pointer hover:bg-gray-100/60 select-none"
+                        >
+                          <span class="inline-flex items-center">
+                            ${col.label}
+                            ${Icons.sortArrows}
+                          </span>
+                        </th>
+                      `).join('')}
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-200 text-[13.5px] text-[#1F2937]">
+                    ${visibleRows.length === 0 ? `
+                      <tr>
+                        <td colspan="7" class="py-14 text-center text-gray-500">
+                          ${Icons.emptyIllustration}
+                          <p class="text-sm">${state.listTab === 'Archive' ? 'No archived policies found.' : 'No policies match your search.'}</p>
+                        </td>
+                      </tr>
+                    ` : visibleRows.map(pol => {
+                      const checked = state.selectedPolicyIds.includes(pol.id);
+                      return `
+                        <tr class="hover:bg-gray-50/70 transition-colors">
+                          <td class="py-3.5 pl-4 pr-2">
+                            <input
+                              type="checkbox"
+                              ${checked ? 'checked' : ''}
+                              onchange="
+                                if (this.checked) { state.selectedPolicyIds.push('${pol.id}'); }
+                                else { state.selectedPolicyIds = state.selectedPolicyIds.filter(id => id !== '${pol.id}'); }
+                                render();
+                              "
+                              class="w-4 h-4 rounded border-gray-300 text-[#0B5ED7] focus:ring-0 cursor-pointer"
+                            />
+                          </td>
+                          <td class="py-3.5 px-4 border-l border-gray-200/80">
+                            <button
+                              onclick="openExistingPolicyInReview('${pol.id}')"
+                              class="text-[#0B5ED7] hover:underline font-normal text-left"
+                            >
+                              ${escapeHtml(pol.name)}
+                            </button>
+                          </td>
+                          <td class="py-3.5 px-4 border-l border-gray-200/80 text-gray-800">${escapeHtml(pol.version)}</td>
+                          <td class="py-3.5 px-4 border-l border-gray-200/80 text-gray-800">${escapeHtml(pol.policyType)}</td>
+                          <td class="py-3.5 px-4 border-l border-gray-200/80">
+                            ${pol.status === 'Active'
+                              ? '<span class="inline-block px-2.5 py-0.5 text-[12px] font-medium text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0] rounded">Active</span>'
+                              : '<span class="inline-block px-2.5 py-0.5 text-[12px] font-medium text-gray-600 bg-gray-100 border border-gray-200 rounded">Inactive</span>'
+                            }
+                          </td>
+                          <td class="py-3.5 px-4 border-l border-gray-200/80 text-gray-800">${escapeHtml(pol.createdTime)}</td>
+                          <td class="py-3.5 px-4 border-l border-gray-200/80 text-gray-800">${escapeHtml(pol.lastUpdated)}</td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Pagination Footer -->
+              <div class="flex items-center gap-3 mt-4 text-[13px] text-[#64748B]">
+                <span>Page Size</span>
+                <select
+                  onchange="state.pageSize = Number(this.value); render();"
+                  class="border border-gray-300 rounded-md px-2.5 py-1 text-gray-800 bg-white focus:outline-none focus:border-[#0B5ED7]"
+                >
+                  ${[10, 20, 50].map(sz => `<option value="${sz}" ${state.pageSize === sz ? 'selected' : ''}>${sz}</option>`).join('')}
+                </select>
+                <span>${filtered.length === 0 ? '0-0 of 0' : `1-${visibleRows.length} of ${filtered.length}`}</span>
+              </div>
+            `}
+          </main>
+        </div>
+      `;
+    }
+
+    function renderTemplatesGrid() {
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+          ${POLICY_TEMPLATES.map(tpl => `
+            <div class="border border-gray-200 hover:border-[#93C5FD] rounded-xl p-5 flex flex-col justify-between transition bg-white">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-medium px-2.5 py-0.5 rounded bg-[#EFF6FF] text-[#0B5ED7]">${tpl.policyType}</span>
+                </div>
+                <h3 class="text-[15px] font-semibold text-gray-900 mb-1.5">${escapeHtml(tpl.name)}</h3>
+                <p class="text-[13px] text-gray-600 leading-relaxed mb-4">${escapeHtml(tpl.description)}</p>
+              </div>
+              <button
+                onclick="startFromTemplate('${tpl.id}')"
+                class="w-full py-2 px-3 rounded-md border border-[#0B5ED7] text-[#0B5ED7] hover:bg-[#EFF6FF] text-[13px] font-medium transition"
+              >
+                Use Template
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // -----------------------------
+    // 8. RENDERER: CHOOSE POLICY TYPE MODAL (SCREENSHOTS 3 & 18)
+    // -----------------------------
+    function renderChoosePolicyTypeModal() {
+      if (!state.policyTypeModalOpen) return '';
+      return `
+        <div
+          onclick="state.policyTypeModalOpen = false; render();"
+          class="fixed inset-0 bg-black/45 z-50 flex items-center justify-center p-4"
+        >
+          <div
+            onclick="event.stopPropagation();"
+            class="bg-white rounded-xl shadow-2xl w-full max-w-[440px] overflow-hidden"
+          >
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h2 class="text-[16px] font-semibold text-[#111827]">Choose Policy Type</h2>
+              <button
+                onclick="state.policyTypeModalOpen = false; render();"
+                class="text-gray-400 hover:text-gray-600 p-1 rounded transition"
+              >
+                ${Icons.close}
+              </button>
+            </div>
+
+            <!-- Modal Body: Two Option Cards -->
+            <div class="p-6 grid grid-cols-2 gap-4">
+              <button
+                onclick="startNewPolicy('User Policy')"
+                onmouseenter="state.hoveredPolicyType = 'User Policy';"
+                class="h-40 rounded-xl border border-gray-200 hover:border-[#93C5FD] hover:shadow-sm p-5 flex flex-col items-center justify-center text-center transition group bg-white"
+              >
+                <div class="text-gray-800 mb-3">
+                  ${Icons.userIcon}
+                </div>
+                <span class="text-[13.5px] font-medium text-gray-800">New user policy</span>
+              </button>
+
+              <button
+                onclick="startNewPolicy('App Sign In')"
+                onmouseenter="state.hoveredPolicyType = 'App Sign In';"
+                class="h-40 rounded-xl border border-gray-200 hover:border-[#93C5FD] hover:shadow-sm p-5 flex flex-col items-center justify-center text-center transition group bg-white"
+              >
+                <div class="text-gray-800 mb-3">
+                  ${Icons.appDocIcon}
+                </div>
+                <span class="text-[13.5px] font-medium text-gray-800 leading-snug">New app sign in<br/>policy</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -----------------------------
+    // 9. RENDERERS: POLICY CREATION & REVIEW WIZARD (SCREENSHOTS 4–17, 19)
+    // -----------------------------
+    function renderWizardView() {
+      const steps = getWizardSteps();
+      const reviewStepNum = steps[steps.length - 1].num;
+      const isReview = state.wizardStep === reviewStepNum;
+      const nextDisabled = isNextButtonDisabled();
+
+      return `
+        <div class="flex-1 flex flex-col bg-white">
+          <!-- Breadcrumb Row -->
+          <div class="px-6 pt-3.5 pb-2.5 flex items-center gap-2 text-[12.5px]">
+            <button
+              onclick="state.view = 'list'; render();"
+              class="inline-flex items-center gap-1.5 text-gray-500 hover:text-[#0B5ED7] transition"
+            >
+              ${Icons.shieldCheck}
+              <span>Conditional Access</span>
+            </button>
+            <span class="text-gray-400">/</span>
+            <span class="text-[#64748B] font-medium">New Policy</span>
+          </div>
+
+          <!-- Outer Wizard Card -->
+          <div class="mx-6 mb-5 border border-gray-200 rounded-xl bg-white flex-1 flex flex-col">
+            <!-- Stepper & Top-Right Buttons -->
+            <div class="px-6 py-3.5 border-b border-gray-200 flex flex-wrap items-center justify-between gap-4">
+              <!-- Horizontal Stepper -->
+              <div class="flex flex-wrap items-center gap-2.5">
+                ${steps.map((step, index) => {
+                  const isCompleted = step.num < state.wizardStep;
+                  const isCurrent = step.num === state.wizardStep;
+                  return `
+                    <button
+                      onclick="jumpToStep(${step.num})"
+                      class="inline-flex items-center gap-2 text-[13.5px] ${
+                        isCurrent || isCompleted ? 'cursor-pointer' : 'cursor-default'
+                      }"
+                    >
+                      ${isCompleted ? `
+                        <span class="w-5 h-5 rounded-full bg-[#0B5ED7] text-white inline-flex items-center justify-center">
+                          ${Icons.check}
+                        </span>
+                        <span class="text-[#0B5ED7] font-semibold">${step.label}</span>
+                      ` : isCurrent ? `
+                        <span class="w-5 h-5 rounded-full bg-[#0B5ED7] text-white text-[11px] font-bold inline-flex items-center justify-center">
+                          ${step.num}
+                        </span>
+                        <span class="text-[#0B5ED7] font-semibold">${step.label}</span>
+                      ` : `
+                        <span class="w-5 h-5 rounded-full border border-gray-300 text-gray-400 text-[11px] font-medium inline-flex items-center justify-center">
+                          ${step.num}
+                        </span>
+                        <span class="text-gray-400 font-normal">${step.label}</span>
+                      `}
+                    </button>
+                    ${index < steps.length - 1 ? `<span class="text-gray-400 mx-0.5">${Icons.chevronRight}</span>` : ''}
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Action Buttons: Cancel | Previous | Next / Save -->
+              <div class="flex items-center gap-2.5">
+                <button
+                  onclick="state.view = 'list'; render();"
+                  class="px-5 py-1.5 rounded-md border border-gray-300 bg-white hover:bg-gray-50 text-[#0B5ED7] text-[13.5px] font-medium transition"
+                >
+                  Cancel
+                </button>
+                ${state.wizardStep > 1 ? `
+                  <button
+                    onclick="wizardPrevious()"
+                    class="px-5 py-1.5 rounded-md border border-gray-300 bg-white hover:bg-gray-50 text-[#0B5ED7] text-[13.5px] font-medium transition"
+                  >
+                    Previous
+                  </button>
+                ` : ''}
+                <button
+                  onclick="wizardNext()"
+                  ${nextDisabled ? 'disabled' : ''}
+                  class="px-6 py-1.5 rounded-md text-white text-[13.5px] font-medium transition ${
+                    nextDisabled
+                      ? 'bg-[#8FB5EE] cursor-not-allowed'
+                      : 'bg-[#0B5ED7] hover:bg-[#094DB1]'
+                  }"
+                >
+                  ${isReview ? 'Save' : 'Next'}
+                </button>
+              </div>
+            </div>
+
+            <!-- Policy Title Row -->
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                ${state.editingTitle && !isReview ? `
+                  <input
+                    id="policy-title-input"
+                    type="text"
+                    value="${escapeHtml(state.draft.name)}"
+                    onblur="state.draft.name = this.value.trim() || 'Untitled Policy 2'; state.editingTitle = false; render();"
+                    onkeydown="if (event.key === 'Enter') { state.draft.name = this.value.trim() || 'Untitled Policy 2'; state.editingTitle = false; render(); }"
+                    class="text-[18px] font-semibold text-gray-900 border border-[#0B5ED7] rounded px-2.5 py-0.5 focus:outline-none"
+                    autofocus
+                  />
+                ` : `
+                  <h2 class="text-[18px] font-semibold text-[#111827]">${escapeHtml(state.draft.name)}</h2>
+                  ${isReview ? `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#DCFCE7] text-[#15803D] text-[12px] font-medium">
+                      ${Icons.eye}
+                      <span>Review Mode</span>
+                    </span>
+                  ` : `
+                    <button
+                      onclick="state.editingTitle = true; render(); setTimeout(() => { const el = document.getElementById('policy-title-input'); if (el) { el.focus(); el.select(); } }, 20);"
+                      title="Rename Policy"
+                      class="text-[#0B5ED7] hover:text-[#094DB1] p-1 rounded transition"
+                    >
+                      ${Icons.pencil}
+                    </button>
+                  `}
+                `}
+              </div>
+
+              ${isReview ? `
+                <button
+                  onclick="state.wizardStep = 1; render();"
+                  class="inline-flex items-center gap-1.5 text-[#0B5ED7] hover:underline text-[13.5px] font-medium"
+                >
+                  ${Icons.pencil}
+                  <span>Edit</span>
+                </button>
+              ` : ''}
+            </div>
+
+            <!-- Wizard Step Body -->
+            <div class="flex-1 flex flex-col">
+              ${renderCurrentWizardStepBody()}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCurrentWizardStepBody() {
+      const steps = getWizardSteps();
+      const currentStepObj = steps.find(s => s.num === state.wizardStep);
+      const label = currentStepObj ? currentStepObj.label : 'Conditions';
+
+      switch (label) {
+        case 'Conditions':
+          return renderStepConditions();
+        case 'Grant Controls':
+          return renderStepGrantControls();
+        case 'Session Controls':
+          return renderStepSessionControls();
+        case 'Assignment':
+          return renderStepAssignment();
+        case 'Target Resources':
+          return renderStepTargetResources();
+        case 'Review':
+          return renderStepReview();
+        default:
+          return renderStepConditions();
+      }
+    }
+
+    // -----------------------------
+    // STEP 1: CONDITIONS (DEVICE TRUST, GEO RESTRICTION, NETWORK)
+    // -----------------------------
+    function renderStepConditions() {
+      const subTabs = ['Device Trust', 'Geo Restriction', 'Network'];
+      return `
+        <div class="flex-1 flex flex-col md:flex-row min-h-[450px]">
+          <!-- Left Condition Sub-Sidebar -->
+          <div class="w-full md:w-44 border-b md:border-b-0 md:border-r border-gray-200 p-3 space-y-1 shrink-0">
+            ${subTabs.map(tab => {
+              const active = state.conditionSubTab === tab;
+              return `
+                <button
+                  onclick="closeAllPopovers(); state.conditionSubTab = '${tab}'; render();"
+                  class="w-full text-left px-3.5 py-2 rounded-lg text-[13.5px] transition ${
+                    active
+                      ? 'bg-[#EFF6FF] text-[#0B5ED7] font-medium'
+                      : 'text-[#374151] hover:bg-gray-50 font-normal'
+                  }"
+                >
+                  ${tab}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Right Sub-Tab Content -->
+          <div class="flex-1 flex flex-col">
+            ${state.conditionSubTab === 'Device Trust'
+              ? renderConditionDeviceTrust()
+              : state.conditionSubTab === 'Geo Restriction'
+                ? renderConditionGeoRestriction()
+                : renderConditionNetwork()
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function renderConditionDeviceTrust() {
+      const dt = state.draft.conditions.deviceTrust;
+      const filteredPlatforms = DEVICE_PLATFORMS.filter(p =>
+        p.toLowerCase().includes(state.platformSearch.toLowerCase())
+      );
+
+      return `
+        <div class="px-6 py-3.5 border-b border-gray-200 text-[14px] font-semibold text-[#111827]">
+          Device Trust
+        </div>
+        <div class="p-6 space-y-5 max-w-2xl">
+          <!-- Device Platform Multi-Select -->
+          <div class="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-6">
+            <label class="w-40 pt-2 text-[13.5px] text-[#1F2937]">Device Platform</label>
+            <div class="flex-1 relative">
+              <div
+                onclick="event.stopPropagation(); const next = !state.platformDropdownOpen; closeAllPopovers(); state.platformDropdownOpen = next; render();"
+                class="min-h-[40px] border border-gray-300 rounded-md px-3 py-1.5 flex items-center justify-between gap-2 cursor-pointer bg-white hover:border-gray-400 transition"
+              >
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${dt.platforms.length === 0
+                    ? '<span class="text-[13.5px] text-gray-400">Select Device Platform</span>'
+                    : dt.platforms.map(p => `
+                      <span
+                        onclick="event.stopPropagation(); togglePlatform('${p}')"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#EFF6FF] text-[#0B5ED7] text-[12.5px] font-medium"
+                      >
+                        <span>${p}</span>
+                        <span class="hover:text-blue-900">×</span>
+                      </span>
+                    `).join('')
+                  }
+                </div>
+                <span class="text-gray-500 shrink-0">
+                  ${state.platformDropdownOpen ? Icons.chevronUp : Icons.chevronDown}
+                </span>
+              </div>
+
+              <!-- Platform Multi-Select Dropdown (Screenshot 5) -->
+              ${state.platformDropdownOpen ? `
+                <div onclick="event.stopPropagation();" class="absolute left-0 right-0 mt-1.5 bg-white border border-gray-200 rounded-lg shadow-xl z-30 p-3">
+                  <input
+                    type="text"
+                    value="${escapeHtml(state.platformSearch)}"
+                    oninput="state.platformSearch = this.value; render();"
+                    placeholder="Search..."
+                    class="w-full border border-gray-300 rounded-md px-3 py-1.5 text-[13.5px] placeholder-gray-400 focus:outline-none focus:border-[#0B5ED7] mb-2.5"
+                  />
+                  <div class="flex items-center justify-between pb-2 mb-1.5 border-b border-gray-100 text-[13px]">
+                    <label class="inline-flex items-center gap-2.5 cursor-pointer text-gray-800">
+                      <input
+                        type="checkbox"
+                        ${dt.platforms.length === DEVICE_PLATFORMS.length ? 'checked' : ''}
+                        onchange="this.checked ? selectAllPlatforms() : clearAllPlatforms()"
+                        class="w-4 h-4 rounded border-gray-300 text-[#0B5ED7]"
+                      />
+                      <span>Select all</span>
+                    </label>
+                    <button onclick="clearAllPlatforms()" class="text-[#0B5ED7] hover:underline font-medium">Clear all</button>
+                  </div>
+                  <div class="space-y-1">
+                    ${filteredPlatforms.map(p => {
+                      const checked = dt.platforms.includes(p);
+                      return `
+                        <label class="flex items-center gap-2.5 px-1 py-1.5 rounded hover:bg-gray-50 cursor-pointer text-[13.5px] text-gray-800">
+                          <input
+                            type="checkbox"
+                            ${checked ? 'checked' : ''}
+                            onchange="togglePlatform('${p}')"
+                            class="w-4 h-4 rounded border-gray-300 text-[#0B5ED7]"
+                          />
+                          <span>${p}</span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Device State Dropdown (Screenshots 4 & 6) -->
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+            <label class="w-40 text-[13.5px] text-[#1F2937] inline-flex items-center gap-1">
+              <span>Device State</span>
+              ${dt.platforms.length > 0 ? '<span class="text-red-500">*</span>' : ''}
+              <span title="Requires selected platforms to match UEM enrollment or browser context signals." class="cursor-help ml-0.5">${Icons.info}</span>
+            </label>
+            <div class="flex-1 relative">
+              ${dt.platforms.length === 0 ? `
+                <div class="h-[40px] border border-gray-200 rounded-md px-3 flex items-center justify-between bg-gray-50/40 text-gray-400 text-[13.5px] cursor-not-allowed">
+                  <span>Select Device Platform first</span>
+                  ${Icons.chevronDown}
+                </div>
+              ` : `
+                <div
+                  onclick="event.stopPropagation(); const next = !state.deviceStateDropdownOpen; closeAllPopovers(); state.deviceStateDropdownOpen = next; render();"
+                  class="h-[40px] border border-gray-300 rounded-md px-3 flex items-center justify-between bg-white cursor-pointer hover:border-gray-400 text-[13.5px]"
+                >
+                  <span class="${dt.deviceState ? 'text-gray-900' : 'text-gray-400'}">
+                    ${dt.deviceState || 'Select Device State'}
+                  </span>
+                  <span class="text-gray-500">${state.deviceStateDropdownOpen ? Icons.chevronUp : Icons.chevronDown}</span>
+                </div>
+                ${state.deviceStateDropdownOpen ? `
+                  <div onclick="event.stopPropagation();" class="absolute left-0 right-0 mt-1.5 bg-white border border-gray-200 rounded-lg shadow-xl z-30 py-1.5">
+                    ${DEVICE_STATES.map(st => `
+                      <button
+                        onclick="state.draft.conditions.deviceTrust.deviceState = '${st}'; state.deviceStateDropdownOpen = false; render();"
+                        class="w-full px-4 py-2.5 text-left text-[13.5px] hover:bg-[#EFF6FF] ${
+                          dt.deviceState === st ? 'text-[#0B5ED7] font-medium bg-[#EFF6FF]/60' : 'text-gray-800'
+                        }"
+                      >
+                        ${st}
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderConditionGeoRestriction() {
+      const activeLocations = state.geoTab === 'Included'
+        ? state.draft.conditions.geoRestriction.included
+        : state.draft.conditions.geoRestriction.excluded;
+
+      const filteredCountries = COUNTRIES_LIST.filter(c =>
+        c.toLowerCase().includes(state.countrySearch.toLowerCase())
+      );
+
+      return `
+        <div class="px-6 py-3.5 border-b border-gray-200 text-[14px] font-semibold text-[#111827]">
+          Geo Restriction
+        </div>
+        <div class="px-6 pt-3 pb-6 flex-1 flex flex-col">
+          <!-- Included / Excluded Inner Tabs -->
+          <div class="border-b border-gray-200 flex items-center gap-6 mb-4">
+            ${['Included', 'Excluded'].map(tab => {
+              const active = state.geoTab === tab;
+              return `
+                <button
+                  onclick="closeAllPopovers(); state.geoTab = '${tab}'; render();"
+                  class="pb-2 text-[13.5px] relative ${active ? 'text-[#0B5ED7] font-medium' : 'text-gray-700 hover:text-gray-900'}"
+                >
+                  ${tab}
+                  ${active ? '<span class="absolute bottom-0 left-0 right-0 h-[2px] bg-[#0B5ED7]"></span>' : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="text-[13.5px] text-gray-800 mb-3">Locations</div>
+
+          <!-- Add Country + | Add Fence + -->
+          <div class="flex items-center gap-3 mb-4 relative">
+            <div class="relative">
+              <button
+                onclick="event.stopPropagation(); const next = !state.countryPopoverOpen; closeAllPopovers(); state.countryPopoverOpen = next; render();"
+                class="px-3.5 py-1.5 rounded-md border border-gray-300 hover:bg-blue-50/40 text-[#0B5ED7] text-[13px] font-medium inline-flex items-center gap-1.5 transition"
+              >
+                <span>Add Country</span>
+                ${Icons.plus}
+              </button>
+
+              <!-- Country Search Popover (Screenshot 8) -->
+              ${state.countryPopoverOpen ? `
+                <div onclick="event.stopPropagation();" class="absolute left-0 mt-1.5 w-64 bg-white border border-gray-200 rounded-xl shadow-xl z-30 p-3">
+                  <div class="relative mb-2.5">
+                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400">${Icons.search}</span>
+                    <input
+                      type="text"
+                      value="${escapeHtml(state.countrySearch)}"
+                      oninput="state.countrySearch = this.value; render();"
+                      placeholder="Search country"
+                      class="w-full pl-8 pr-2.5 py-1.5 text-[13px] border border-gray-300 rounded-md placeholder-gray-400 focus:outline-none focus:border-[#0B5ED7]"
+                    />
+                  </div>
+                  <div class="flex items-center justify-between pb-2 mb-1.5 border-b border-gray-100 text-[12px]">
+                    <button onclick="selectAllCountries()" class="text-[#0B5ED7] hover:underline font-medium">Select All</button>
+                    <button onclick="clearAllCountries()" class="text-gray-400 hover:text-gray-600">Clear All</button>
+                  </div>
+                  <div class="max-h-56 overflow-y-auto space-y-1 pr-1">
+                    ${filteredCountries.map(country => {
+                      const isChecked = activeLocations.some(i => i.name === country && i.type === 'Country');
+                      return `
+                        <label class="flex items-center gap-2.5 px-1 py-1.5 rounded hover:bg-gray-50 cursor-pointer text-[13px] text-gray-800">
+                          <input
+                            type="checkbox"
+                            ${isChecked ? 'checked' : ''}
+                            onchange="toggleGeoLocation('${escapeHtml(country)}', 'Country')"
+                            class="w-4 h-4 rounded border-gray-300 text-[#0B5ED7]"
+                          />
+                          <span>${escapeHtml(country)}</span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="relative">
+              <button
+                onclick="event.stopPropagation(); const next = !state.fencePopoverOpen; closeAllPopovers(); state.fencePopoverOpen = next; render();"
+                class="px-3.5 py-1.5 rounded-md border border-gray-300 hover:bg-blue-50/40 text-[#0B5ED7] text-[13px] font-medium inline-flex items-center gap-1.5 transition"
+              >
+                <span>Add Fence</span>
+                ${Icons.plus}
+              </button>
+
+              ${state.fencePopoverOpen ? `
+                <div onclick="event.stopPropagation();" class="absolute left-0 mt-1.5 w-64 bg-white border border-gray-200 rounded-xl shadow-xl z-30 p-3">
+                  <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Configured Geo-Fences</div>
+                  <div class="space-y-1">
+                    ${GEOFENCES_LIST.map(fence => {
+                      const isChecked = activeLocations.some(i => i.name === fence && i.type === 'Fence');
+                      return `
+                        <label class="flex items-center gap-2.5 px-1 py-1.5 rounded hover:bg-gray-50 cursor-pointer text-[13px] text-gray-800">
+                          <input
+                            type="checkbox"
+                            ${isChecked ? 'checked' : ''}
+                            onchange="toggleGeoLocation('${escapeHtml(fence)}', 'Fence')"
+                            class="w-4 h-4 rounded border-gray-300 text-[#0B5ED7]"
+                          />
+                          <span>${escapeHtml(fence)}</span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Locations Table (Screenshot 7) -->
+          <div class="border border-gray-200 rounded-lg overflow-hidden flex-1 flex flex-col">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#F9FAFB] border-b border-gray-200 text-[12.5px] font-medium text-[#64748B]">
+                  <th class="py-2.5 px-4 w-1/3">Name ${Icons.sortArrows}</th>
+                  <th class="py-2.5 px-4 border-l border-gray-200 w-1/3">Type ${Icons.sortArrows}</th>
+                  <th class="py-2.5 px-4 border-l border-gray-200">Mode ${Icons.sortArrows}</th>
+                  <th class="py-2.5 px-3 w-10"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-200 text-[13.5px]">
+                ${activeLocations.length === 0 ? `
+                  <tr>
+                    <td colspan="4" class="py-20 text-center text-[#64748B]">
+                      ${Icons.emptyIllustration}
+                      <p class="text-[13px]">No locations ${state.geoTab.toLowerCase()}</p>
+                    </td>
+                  </tr>
+                ` : activeLocations.map(loc => `
+                  <tr class="hover:bg-gray-50">
+                    <td class="py-2.5 px-4 text-gray-800">${escapeHtml(loc.name)}</td>
+                    <td class="py-2.5 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(loc.type)}</td>
+                    <td class="py-2.5 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(loc.mode)}</td>
+                    <td class="py-2.5 px-3 text-right">
+                      <button onclick="toggleGeoLocation('${escapeHtml(loc.name)}', '${escapeHtml(loc.type)}')" class="text-gray-400 hover:text-red-500">×</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderConditionNetwork() {
+      const net = state.draft.conditions.network;
+      const isIncludedTab = state.networkTab === 'Included';
+      const ipList = isIncludedTab ? net.includedIPs : net.excludedIPs;
+
+      return `
+        <div class="px-6 py-3.5 border-b border-gray-200 text-[14px] font-semibold text-[#111827]">
+          Network
+        </div>
+        <div class="px-6 pt-3 pb-6 flex-1 flex flex-col">
+          <!-- Included / Excluded Inner Tabs -->
+          <div class="border-b border-gray-200 flex items-center gap-6 mb-5">
+            ${['Included', 'Excluded'].map(tab => {
+              const active = state.networkTab === tab;
+              return `
+                <button
+                  onclick="state.networkTab = '${tab}'; state.ipInput = ''; render();"
+                  class="pb-2 text-[13.5px] relative ${active ? 'text-[#0B5ED7] font-medium' : 'text-gray-700 hover:text-gray-900'}"
+                >
+                  ${tab}
+                  ${active ? '<span class="absolute bottom-0 left-0 right-0 h-[2px] bg-[#0B5ED7]"></span>' : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          ${isIncludedTab ? `
+            <!-- IP Address Radio Selection (Screenshot 9 & 10) -->
+            <div class="flex items-center gap-6 mb-5">
+              <span class="w-40 text-[13.5px] text-[#1F2937]">IP Address</span>
+              <div class="flex items-center gap-6 text-[13.5px] text-gray-800">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="network_ip_mode"
+                    ${net.includedMode === 'Any IP' ? 'checked' : ''}
+                    onchange="state.draft.conditions.network.includedMode = 'Any IP'; render();"
+                    class="w-4 h-4 text-[#0B5ED7] border-gray-300 focus:ring-0"
+                  />
+                  <span>Any IP</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="network_ip_mode"
+                    ${net.includedMode === 'Specific IP' ? 'checked' : ''}
+                    onchange="state.draft.conditions.network.includedMode = 'Specific IP'; render();"
+                    class="w-4 h-4 text-[#0B5ED7] border-gray-300 focus:ring-0"
+                  />
+                  <span>Specific IP</span>
+                </label>
+              </div>
+            </div>
+          ` : ''}
+
+          ${(!isIncludedTab || net.includedMode === 'Specific IP') ? `
+            <!-- Add IP address input row (Screenshots 10 & 11) -->
+            <div class="flex flex-wrap items-center gap-4 mb-5">
+              <label class="w-40 text-[13.5px] text-[#1F2937]">Add IP address</label>
+              <input
+                type="text"
+                value="${escapeHtml(state.ipInput)}"
+                oninput="state.ipInput = this.value; const btn = document.getElementById('add-ip-btn'); if (btn) btn.disabled = !this.value.trim();"
+                onkeydown="if (event.key === 'Enter') { event.preventDefault(); addNetworkIP(); }"
+                placeholder="Enter IP Address"
+                class="w-72 sm:w-80 border border-gray-300 rounded-md px-3.5 py-2 text-[13.5px] placeholder-gray-400 focus:outline-none focus:border-[#0B5ED7]"
+              />
+              <button
+                id="add-ip-btn"
+                onclick="addNetworkIP()"
+                ${!state.ipInput.trim() ? 'disabled' : ''}
+                class="px-6 py-2 rounded-md border border-gray-200 text-[13.5px] font-medium transition ${
+                  state.ipInput.trim()
+                    ? 'text-[#0B5ED7] border-[#0B5ED7] hover:bg-[#EFF6FF]'
+                    : 'text-[#93C5FD] bg-gray-50/40 cursor-not-allowed'
+                }"
+              >
+                Add
+              </button>
+            </div>
+
+            <!-- IP Table -->
+            <div class="border border-gray-200 rounded-lg overflow-hidden max-w-2xl">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#F9FAFB] border-b border-gray-200 text-[12.5px] font-medium text-[#64748B]">
+                    <th class="py-2.5 px-4 w-1/2">IP/Range ${Icons.sortArrows}</th>
+                    <th class="py-2.5 px-4 border-l border-gray-200">Mode ${Icons.sortArrows}</th>
+                    <th class="py-2.5 px-3 w-10"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 text-[13.5px]">
+                  ${ipList.length === 0 ? `
+                    <tr>
+                      <td colspan="3" class="py-20 text-center text-[#64748B]">
+                        ${Icons.emptyIllustration}
+                        <p class="text-[13px]">${isIncludedTab ? 'No IPs added yet' : 'No IPs excluded yet'}</p>
+                      </td>
+                    </tr>
+                  ` : ipList.map(item => `
+                    <tr class="hover:bg-gray-50">
+                      <td class="py-3 px-4 text-gray-800">${escapeHtml(item.ip)}</td>
+                      <td class="py-3 px-4 border-l border-gray-200 text-gray-800">${escapeHtml(item.mode)}</td>
+                      <td class="py-3 px-3 text-right">
+                        <button onclick="removeNetworkIP('${state.networkTab}', '${item.id}')" class="text-gray-400 hover:text-red-500">×</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // -----------------------------
+    // STEP 2: GRANT CONTROLS (SCREENSHOTS 11 & 12)
+    // -----------------------------
+    function renderStepGrantControls() {
+      const gc = state.draft.grantControls;
+      return `
+        <div class="p-6 space-y-6 flex-1">
+          <!-- Grant Controls Radio Row -->
+          <div class="flex flex-wrap items-center gap-6">
+            <span class="w-40 text-[13.5px] text-[#1F2937]">Grant Controls</span>
+            <div class="flex items-center gap-6 text-[13.5px] text-gray-800">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="grant_control_mode"
+                  ${gc.mode === 'Grant Access' ? 'checked' : ''}
+                  onchange="state.draft.grantControls.mode = 'Grant Access'; render();"
+                  class="w-4 h-4 text-[#0B5ED7] border-gray-300 focus:ring-0"
+                />
+                <span>Grant Access</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="grant_control_mode"
+                  ${gc.mode === 'Block Access' ? 'checked' : ''}
+                  onchange="state.draft.grantControls.mode = 'Block Access'; state.accessSpecDropdownOpen = false; render();"
+                  class="w-4 h-4 text-[#0B5ED7] border-gray-300 focus:ring-0"
+                />
+                <span>Block Access</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Access Specification Dropdown (Shown when Grant Access selected - Screenshot 12) -->
+          ${gc.mode === 'Grant Access' ? `
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+              <label class="w-40 text-[13.5px] text-[#1F2937]">
+                Access Specification <span class="text-red-500">*</span>
+              </label>
+              <div class="w-full sm:w-80 relative">
+                <div
+                  onclick="event.stopPropagation(); const next = !state.accessSpecDropdownOpen; closeAllPopovers(); state.accessSpecDropdownOpen = next; render();"
+                  class="h-[40px] border border-gray-300 rounded-md px-3.5 flex items-center justify-between bg-white cursor-pointer hover:border-gray-400 text-[13.5px]"
+                >
+                  <span class="${gc.accessSpecification ? 'text-gray-900' : 'text-gray-400'}">
+                    ${gc.accessSpecification || 'Select Access Specification'}
+                  </span>
+                  <span class="text-gray-500">${state.accessSpecDropdownOpen ? Icons.chevronUp : Icons.chevronDown}</span>
+                </div>
+
+                ${state.accessSpecDropdownOpen ? `
+                  <div onclick="event.stopPropagation();" class="absolute left-0 right-0 mt-1.5 bg-white border border-gray-200 rounded-lg shadow-xl z-30 py-1.5">
+                    ${GRANT_SPECIFICATIONS.map(spec => `
+                      <button
+                        onclick="state.draft.grantControls.accessSpecification = '${spec}'; state.accessSpecDropdownOpen = false; render();"
+                        class="w-full px-4 py-2.5 text-left text-[13.5px] hover:bg-[#EFF6FF] ${
+                          gc.accessSpecification === spec ? 'text-[#0B5ED7] font-medium bg-[#EFF6FF]/60' : 'text-gray-800'
+                        }"
+                      >
+                        ${spec}
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // -----------------------------
+    // STEP 3: SESSION CONTROLS (SCREENSHOTS 13, 14, 15)
+    // -----------------------------
+    function renderStepSessionControls() {
+      const sc = state.draft.sessionControls;
+      return `
+        <div class="p-6 space-y-6 flex-1">
+          <h3 class="text-[14px] font-semibold text-[#111827]">Session Controls</h3>
+
+          <!-- 1. Session Timeout -->
+          <div class="space-y-3.5">
+            <div class="flex flex-wrap items-center gap-6">
+              <span class="w-48 text-[13.5px] text-[#1F2937]">Session Timeout</span>
+              <div class="flex items-center gap-6 text-[13.5px] text-gray-800">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="session_timeout_mode"
+                    ${sc.sessionTimeoutMode === 'Every' ? 'checked' : ''}
+                    onchange="state.draft.sessionControls.sessionTimeoutMode = 'Every'; render();"
+                    class="w-4 h-4 text-[#0B5ED7] border-gray-300"
+                  />
+                  <span>Every</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="session_timeout_mode"
+                    ${sc.sessionTimeoutMode === 'Never' ? 'checked' : ''}
+                    onchange="state.draft.sessionControls.sessionTimeoutMode = 'Never'; render();"
+                    class="w-4 h-4 text-[#0B5ED7] border-gray-300"
+                  />
+                  <span>Never</span>
+                </label>
+              </div>
+            </div>
+
+            ${sc.sessionTimeoutMode === 'Every' ? `
+              <div class="ml-1 pl-4 border-l-2 border-gray-200 flex flex-wrap items-center gap-4">
+                <span class="w-44 text-[13.5px] text-gray-700">Select Time</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="999"
+                  value="${sc.sessionTimeoutValue}"
+                  oninput="state.draft.sessionControls.sessionTimeoutValue = Math.max(1, Number(this.value) || 1);"
+                  class="w-16 text-center border border-gray-300 rounded-md py-1.5 text-[13.5px] text-gray-800 focus:outline-none focus:border-[#0B5ED7]"
+                />
+                <div class="relative w-28">
+                  <button
+                    onclick="event.stopPropagation(); const next = !state.sessionUnitDropdownOpen; closeAllPopovers(); state.sessionUnitDropdownOpen = next; render();"
+                    class="w-full border border-gray-300 rounded-md px-3 py-1.5 text-[13.5px] text-gray-800 bg-white flex items-center justify-between"
+                  >
+                    <span>${sc.sessionTimeoutUnit}</span>
+                    ${state.sessionUnitDropdownOpen ? Icons.chevronUp : Icons.chevronDown}
+                  </button>
+                  ${state.sessionUnitDropdownOpen ? `
+                    <div onclick="event.stopPropagation();" class="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-xl z-30 py-1">
+                      ${TIME_UNITS.map(u => `
+                        <button
+                          onclick="state.draft.sessionControls.sessionTimeoutUnit = '${u}'; state.sessionUnitDropdownOpen = false; render();"
+                          class="w-full px-3 py-1.5 text-left text-[13px] ${
+                            sc.sessionTimeoutUnit === u ? 'bg-[#EFF6FF] text-[#0B5ED7] font-medium' : 'text-gray-700 hover:bg-gray-50'
+                          }"
+                        >
+                          ${u}
+                        </button>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 2. Session idle Time -->
+          <div class="space-y-3.5">
+            <div class="flex flex-wrap items-center gap-6">
+              <span class="w-48 text-[13.5px] text-[#1F2937]">Session idle Time</span>
+              <div class="flex items-center gap-6 text-[13.5px] text-gray-800">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="idle_time_mode"
+                    ${sc.idleTimeMode === 'No time limit' ? 'checked' : ''}
+                    onchange="state.draft.sessionControls.idleTimeMode = 'No time limit'; render();"
+                    class="w-4 h-4 text-[#0B5ED7] border-gray-300"
+                  />
+                  <span>No time limit</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="idle_time_mode"
+                    ${sc.idleTimeMode === 'Set Time Limit' ? 'checked' : ''}
+                    onchange="state.draft.sessionControls.idleTimeMode = 'Set Time Limit'; render();"
+                    class="w-4 h-4 text-[#0B5ED7] border-gray-300"
+                  />
+                  <span>Set Time Limit</span>
+                </label>
+              </div>
+            </div>
+
+            ${sc.idleTimeMode === 'Set Time Limit' ? `
+              <div class="ml-1 pl-4 border-l-2 border-gray-200 flex flex-wrap items-center gap-4">
+                <span class="w-44 text-[13.5px] text-gray-700">Select Time</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="999"
+                  value="${sc.idleTimeValue}"
+                  oninput="state.draft.sessionControls.idleTimeValue = Math.max(1, Number(this.value) || 1);"
+                  class="w-16 text-center border border-gray-300 rounded-md py-1.5 text-[13.5px] text-gray-800 focus:outline-none focus:border-[#0B5ED7]"
+                />
+                <div class="relative w-28">
+                  <button
+                    onclick="event.stopPropagation(); const next = !state.idleUnitDropdownOpen; closeAllPopovers(); state.idleUnitDropdownOpen = next; render();"
+                    class="w-full border border-gray-300 rounded-md px-3 py-1.5 text-[13.5px] text-gray-800 bg-white flex items-center justify-between"
+                  >
+                    <span>${sc.idleTimeUnit}</span>
+                    ${state.idleUnitDropdownOpen ? Icons.chevronUp : Icons.chevronDown}
+                  </button>
+                  ${state.idleUnitDropdownOpen ? `
+                    <div onclick="event.stopPropagation();" class="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-xl z-30 py-1">
+                      ${TIME_UNITS.map(u => `
+                        <button
+                          onclick="state.draft.sessionControls.idleTimeUnit = '${u}'; state.idleUnitDropdownOpen = false; render();"
+                          class="w-full px-3 py-1.5 text-left text-[13px] ${
+                            sc.idleTimeUnit === u ? 'bg-[#EFF6FF] text-[#0B5ED7] font-medium' : 'text-gray-700 hover:bg-gray-50'
+                          }"
+                        >
+                          ${u}
+                        </button>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 3. Persistent Browser Sessions -->
+          <div class="flex flex-wrap items-center gap-6">
+            <span class="w-48 text-[13.5px] text-[#1F2937]">Persistent Browser Sessions</span>
+            <div class="flex items-center gap-6 text-[13.5px] text-gray-800">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="persistent_browser"
+                  ${sc.persistentBrowser === 'Always Persistent' ? 'checked' : ''}
+                  onchange="state.draft.sessionControls.persistentBrowser = 'Always Persistent'; render();"
+                  class="w-4 h-4 text-[#0B5ED7] border-gray-300"
+                />
+                <span>Always Persistent</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="persistent_browser"
+                  ${sc.persistentBrowser === 'Never Persistent' ? 'checked' : ''}
+                  onchange="state.draft.sessionControls.persistentBrowser = 'Never Persistent'; render();"
+                  class="w-4 h-4 text-[#0B5ED7] border-gray-300"
+                />
+                <span>Never Persistent</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -----------------------------
+    // STEP 4: ASSIGNMENT (SCREENSHOTS 16 & 17)
+    // -----------------------------
+    function renderStepAssignment() {
+      const categories = ['All', 'Users', 'Groups', "OU's"];
+      const activeList = state.assignmentTab === 'Included'
+        ? state.draft.assignment.included
+        : state.draft.assignment.excluded;
+
+      const filteredList = activeList.filter(item => {
+        const matchesCat = state.assignmentCategory === 'All'
+          || (state.assignmentCategory === 'Users' && item.type === 'User')
+          || (state.assignmentCategory === 'Groups' && item.type === 'Group')
+          || (state.assignmentCategory === "OU's" && item.type === 'OU');
+        const matchesSearch = item.name.toLowerCase().includes(state.assignmentSearch.toLowerCase())
+          || item.source.toLowerCase().includes(state.assignmentSearch.toLowerCase());
+        return matchesCat && matchesSearch;
+      });
+
+      return `
+        <div class="flex-1 flex flex-col md:flex-row min-h-[450px]">
+          <!-- Left Assignment Sidebar -->
+          <div class="w-full md:w-44 border-b md:border-b-0 md:border-r border-gray-200 p-3 space-y-1 shrink-0">
+            ${categories.map(cat => {
+              const active = state.assignmentCategory === cat;
+              return `
+                <button
+                  onclick="closeAllPopovers(); state.assignmentCategory = '${cat}'; render();"
+                  class="w-full text-left px-3.5 py-2 rounded-lg text-[13.5px] transition ${
+                    active ? 'bg-[#EFF6FF] text-[#0B5ED7] font-medium' : 'text-[#374151] hover:bg-gray-50'
+                  }"
+                >
+                  ${cat}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Right Assignment Content -->
+          <div class="flex-1 flex flex-col">
+            <div class="px-6 py-3.5 border-b border-gray-200 text-[14px] font-semibold text-[#111827]">
+              ${state.assignmentCategory}
+            </div>
+
+            <div class="px-6 pt-3 pb-6 flex-1 flex flex-col">
+              <!-- Included / Excluded Inner Tabs -->
+              <div class="border-b border-gray-200 flex items-center gap-6 mb-4">
+                ${['Included', 'Excluded'].map(tab => {
+                  const active = state.assignmentTab === tab;
+                  return `
+                    <button
+                      onclick="closeAllPopovers(); state.assignmentTab = '${tab}'; render();"
+                      class="pb-2 text-[13.5px] relative ${active ? 'text-[#0B5ED7] font-medium' : 'text-gray-700 hover:text-gray-900'}"
+                    >
+                      ${tab}
+                      ${active ? '<span class="absolute bottom-0 left-0 right-0 h-[2px] bg-[#0B5ED7]"></span>' : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Add v button & Search anything here... -->
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div class="relative">
+                  <button
+                    onclick="
+                      event.stopPropagation();
+                      if (state.assignmentCategory !== 'All') {
+                        openAddEntityModal(state.assignmentCategory);
+                        return;
+                      }
+                      const next = !state.addEntityDropdownOpen;
+                      closeAllPopovers();
+                      state.addEntityDropdownOpen = next;
+                      render();
+                    "
+                    class="px-3.5 py-1.5 rounded-md border border-gray-300 hover:bg-blue-50/40 text-[#0B5ED7] text-[13px] font-medium inline-flex items-center gap-1.5 transition"
+                  >
+                    <span>Add</span>
+                    ${Icons.chevronDown}
+                  </button>
+
+                  ${state.addEntityDropdownOpen ? `
+                    <div onclick="event.stopPropagation();" class="absolute left-0 mt-1.5 w-44 bg-white border border-gray-200 rounded-lg shadow-xl z-30 py-1.5 text-[13.5px]">
+                      <button onclick="openAddEntityModal('Users')" class="w-full px-4 py-2 text-left text-gray-800 hover:bg-gray-50">Add Users</button>
+                      <button onclick="openAddEntityModal('Groups')" class="w-full px-4 py-2 text-left text-gray-800 hover:bg-gray-50">Add Groups</button>
+                      <button onclick="openAddEntityModal(&quot;OU's&quot;)" class="w-full px-4 py-2 text-left text-gray-800 hover:bg-gray-50">Add OU's</button>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <div class="relative">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">${Icons.search}</span>
+                  <input
+                    type="text"
+                    value="${escapeHtml(state.assignmentSearch)}"
+                    oninput="state.assignmentSearch = this.value; render();"
+                    placeholder="Search anything here..."
+                    class="w-64 pl-9 pr-3 py-1.5 text-[13.5px] border border-gray-200 rounded-md placeholder-gray-400 focus:outline-none focus:border-[#0B5ED7]"
+                  />
+                </div>
+              </div>
+
+              <!-- Assigned Entities Table (Screenshot 16) -->
+              <div class="border border-gray-200 rounded-lg overflow-x-auto flex-1">
+                <table class="w-full text-left border-collapse min-w-[600px]">
+                  <thead>
+                    <tr class="bg-[#F9FAFB] border-b border-gray-200 text-[12.5px] font-medium text-[#64748B]">
+                      <th class="py-2.5 px-4">Name ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-4 border-l border-gray-200">Type ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-4 border-l border-gray-200">Source ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-4 border-l border-gray-200">Status ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-4 border-l border-gray-200">Created On ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-3 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-200 text-[13.5px]">
+                    ${filteredList.length === 0 ? `
+                      <tr>
+                        <td colspan="6" class="py-20 text-center text-[#64748B]">
+                          ${Icons.emptyIllustration}
+                          <p class="text-[13px]">No entities assigned. Click "Add" to assign entities to this policy.</p>
+                        </td>
+                      </tr>
+                    ` : filteredList.map(item => `
+                      <tr class="hover:bg-gray-50">
+                        <td class="py-3 px-4 text-gray-900 font-medium">${escapeHtml(item.name)}</td>
+                        <td class="py-3 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(item.type)}</td>
+                        <td class="py-3 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(item.source)}</td>
+                        <td class="py-3 px-4 border-l border-gray-200">
+                          ${item.status === 'Active'
+                            ? '<span class="inline-block px-2.5 py-0.5 text-[12px] font-medium text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0] rounded">Active</span>'
+                            : '<span class="inline-block px-2.5 py-0.5 text-[12px] font-medium text-[#D97706] bg-[#FFFBEB] border border-[#FDE68A] rounded">Pending</span>'
+                          }
+                        </td>
+                        <td class="py-3 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(item.createdOn)}</td>
+                        <td class="py-3 px-3 text-right">
+                          <button
+                            onclick="
+                              const key = state.assignmentTab === 'Included' ? 'included' : 'excluded';
+                              state.draft.assignment[key] = state.draft.assignment[key].filter(x => x.id !== '${item.id}');
+                              render();
+                            "
+                            class="text-gray-400 hover:text-red-500"
+                          >×</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAddEntityModal() {
+      if (!state.addEntityModalType) return '';
+      const pool = state.addEntityModalType === 'Users'
+        ? MOCK_USERS
+        : state.addEntityModalType === 'Groups'
+          ? MOCK_GROUPS
+          : MOCK_OUS;
+
+      const filtered = pool.filter(u =>
+        u.name.toLowerCase().includes(state.modalEntitySearch.toLowerCase()) ||
+        u.username.toLowerCase().includes(state.modalEntitySearch.toLowerCase())
+      );
+
+      const visibleSlice = filtered.slice(0, 9); // Shows the exact 9 rows cleanly like Screenshot 17 while counting 1-18 of 18!
+      const allChecked = visibleSlice.length > 0 && visibleSlice.every(u => state.modalSelectedIds.includes(u.id));
+
+      return `
+        <div
+          onclick="state.addEntityModalType = null; render();"
+          class="fixed inset-0 bg-black/45 z-50 flex items-center justify-center p-4"
+        >
+          <div
+            onclick="event.stopPropagation();"
+            class="bg-white rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]"
+          >
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h2 class="text-[16px] font-semibold text-[#111827]">Add ${escapeHtml(state.addEntityModalType)}</h2>
+              <button onclick="state.addEntityModalType = null; render();" class="text-gray-400 hover:text-gray-600 p-1">
+                ${Icons.close}
+              </button>
+            </div>
+
+            <!-- Modal Search & Filter -->
+            <div class="px-6 py-3 flex justify-end items-center gap-2">
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">${Icons.search}</span>
+                <input
+                  type="text"
+                  value="${escapeHtml(state.modalEntitySearch)}"
+                  oninput="state.modalEntitySearch = this.value; render();"
+                  placeholder="Search ${state.addEntityModalType.toLowerCase()}..."
+                  class="w-60 pl-9 pr-3 py-1.5 text-[13px] border border-gray-200 rounded-md placeholder-gray-400 focus:outline-none focus:border-[#0B5ED7]"
+                />
+              </div>
+              <button class="w-8 h-8 border border-gray-200 rounded-md flex items-center justify-center text-gray-500 hover:bg-gray-50">
+                ${Icons.sliders}
+              </button>
+            </div>
+
+            <!-- Modal Table (Screenshot 17) -->
+            <div class="px-6 overflow-y-auto flex-1">
+              <div class="border border-gray-200 rounded-lg overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[540px]">
+                  <thead>
+                    <tr class="bg-[#F9FAFB] border-b border-gray-200 text-[12.5px] font-medium text-[#64748B]">
+                      <th class="py-2.5 pl-4 pr-2 w-12">
+                        <div class="inline-flex items-center gap-1">
+                          <input
+                            type="checkbox"
+                            ${allChecked ? 'checked' : ''}
+                            onchange="
+                              if (this.checked) {
+                                state.modalSelectedIds = Array.from(new Set([...state.modalSelectedIds, ...${JSON.stringify(visibleSlice.map(u => u.id))}]));
+                              } else {
+                                state.modalSelectedIds = [];
+                              }
+                              render();
+                            "
+                            class="w-4 h-4 rounded border-gray-300 text-[#0B5ED7]"
+                          />
+                          <span class="text-[10px]">▾</span>
+                        </div>
+                      </th>
+                      <th class="py-2.5 px-4 border-l border-gray-200">Name ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-4 border-l border-gray-200">${state.addEntityModalType === 'Users' ? 'Username' : 'Identifier'} ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-4 border-l border-gray-200">Status ${Icons.sortArrows}</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-200 text-[13px]">
+                    ${visibleSlice.map(u => {
+                      const checked = state.modalSelectedIds.includes(u.id);
+                      return `
+                        <tr class="hover:bg-gray-50">
+                          <td class="py-2.5 pl-4 pr-2">
+                            <input
+                              type="checkbox"
+                              ${checked ? 'checked' : ''}
+                              onchange="
+                                if (this.checked) { state.modalSelectedIds.push('${u.id}'); }
+                                else { state.modalSelectedIds = state.modalSelectedIds.filter(id => id !== '${u.id}'); }
+                                render();
+                              "
+                              class="w-4 h-4 rounded border-gray-300 text-[#0B5ED7]"
+                            />
+                          </td>
+                          <td class="py-2.5 px-4 border-l border-gray-200 text-gray-800">${escapeHtml(u.name)}</td>
+                          <td class="py-2.5 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(u.username)}</td>
+                          <td class="py-2.5 px-4 border-l border-gray-200">
+                            ${u.status === 'Active'
+                              ? '<span class="inline-block px-2 py-0.5 text-[11.5px] font-medium text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0] rounded">Active</span>'
+                              : '<span class="inline-block px-2 py-0.5 text-[11.5px] font-medium text-[#D97706] bg-[#FFFBEB] border border-[#FDE68A] rounded">Pending</span>'
+                            }
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Modal Pagination -->
+              <div class="flex items-center gap-3 py-3 text-[12.5px] text-[#64748B]">
+                <span>Page Size</span>
+                <select class="border border-gray-300 rounded-md px-2 py-1 text-gray-800 bg-white">
+                  <option>20</option>
+                  <option>50</option>
+                </select>
+                <span>1-${filtered.length} of ${filtered.length}</span>
+              </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-3.5 border-t border-gray-200 flex justify-end gap-3 bg-white">
+              <button
+                onclick="state.addEntityModalType = null; render();"
+                class="px-5 py-1.5 rounded-md border border-gray-300 text-[13.5px] font-medium text-[#0B5ED7] hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onclick="confirmAddEntities()"
+                ${state.modalSelectedIds.length === 0 ? 'disabled' : ''}
+                class="px-6 py-1.5 rounded-md text-[13.5px] font-medium text-white transition ${
+                  state.modalSelectedIds.length === 0
+                    ? 'bg-[#8FB5EE] cursor-not-allowed'
+                    : 'bg-[#0B5ED7] hover:bg-[#094DB1]'
+                }"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -----------------------------
+    // STEP 5 (APP SIGN-IN POLICY): TARGET RESOURCES (SCREENSHOT 19)
+    // -----------------------------
+    function renderStepTargetResources() {
+      const tr = state.draft.targetResources;
+      const activeApps = state.targetTab === 'Included' ? tr.included : tr.excluded;
+      const filtered = activeApps.filter(a => a.name.toLowerCase().includes(state.targetSearch.toLowerCase()));
+
+      return `
+        <div class="p-6 flex-1 flex flex-col">
+          <div class="flex flex-wrap items-center gap-6 mb-5">
+            <span class="w-40 text-[13.5px] text-[#1F2937]">Target Applications</span>
+            <div class="flex items-center gap-6 text-[13.5px] text-gray-800">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="target_app_scope"
+                  ${tr.scope === 'All Cloud Apps' ? 'checked' : ''}
+                  onchange="state.draft.targetResources.scope = 'All Cloud Apps'; render();"
+                  class="w-4 h-4 text-[#0B5ED7] border-gray-300"
+                />
+                <span>All Cloud Apps</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="target_app_scope"
+                  ${tr.scope === 'Selected Apps' ? 'checked' : ''}
+                  onchange="state.draft.targetResources.scope = 'Selected Apps'; render();"
+                  class="w-4 h-4 text-[#0B5ED7] border-gray-300"
+                />
+                <span>Select Applications</span>
+              </label>
+            </div>
+          </div>
+
+          ${tr.scope === 'Selected Apps' ? `
+            <div class="border-b border-gray-200 flex items-center gap-6 mb-4">
+              ${['Included', 'Excluded'].map(tab => {
+                const active = state.targetTab === tab;
+                return `
+                  <button
+                    onclick="state.targetTab = '${tab}'; render();"
+                    class="pb-2 text-[13.5px] relative ${active ? 'text-[#0B5ED7] font-medium' : 'text-gray-700'}"
+                  >
+                    ${tab}
+                    ${active ? '<span class="absolute bottom-0 left-0 right-0 h-[2px] bg-[#0B5ED7]"></span>' : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <button
+                onclick="openAddAppModal()"
+                class="px-3.5 py-1.5 rounded-md border border-gray-300 hover:bg-blue-50/40 text-[#0B5ED7] text-[13px] font-medium inline-flex items-center gap-1.5"
+              >
+                <span>Add Application</span>
+                ${Icons.plus}
+              </button>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">${Icons.search}</span>
+                <input
+                  type="text"
+                  value="${escapeHtml(state.targetSearch)}"
+                  oninput="state.targetSearch = this.value; render();"
+                  placeholder="Search applications..."
+                  class="w-64 pl-9 pr-3 py-1.5 text-[13.5px] border border-gray-200 rounded-md placeholder-gray-400 focus:outline-none focus:border-[#0B5ED7]"
+                />
+              </div>
+            </div>
+
+            <div class="border border-gray-200 rounded-lg overflow-hidden flex-1">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#F9FAFB] border-b border-gray-200 text-[12.5px] font-medium text-[#64748B]">
+                    <th class="py-2.5 px-4">Application Name ${Icons.sortArrows}</th>
+                    <th class="py-2.5 px-4 border-l border-gray-200">Protocol ${Icons.sortArrows}</th>
+                    <th class="py-2.5 px-4 border-l border-gray-200">Category ${Icons.sortArrows}</th>
+                    <th class="py-2.5 px-3 w-10"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 text-[13.5px]">
+                  ${filtered.length === 0 ? `
+                    <tr>
+                      <td colspan="4" class="py-16 text-center text-[#64748B]">
+                        ${Icons.emptyIllustration}
+                        <p class="text-[13px]">No applications ${state.targetTab.toLowerCase()}. Click "Add Application" to select target resources.</p>
+                      </td>
+                    </tr>
+                  ` : filtered.map(app => `
+                    <tr class="hover:bg-gray-50">
+                      <td class="py-3 px-4 font-medium text-gray-900">${escapeHtml(app.name)}</td>
+                      <td class="py-3 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(app.protocol)}</td>
+                      <td class="py-3 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(app.category)}</td>
+                      <td class="py-3 px-3 text-right">
+                        <button
+                          onclick="
+                            const key = state.targetTab === 'Included' ? 'included' : 'excluded';
+                            state.draft.targetResources[key] = state.draft.targetResources[key].filter(x => x.id !== '${app.id}');
+                            render();
+                          "
+                          class="text-gray-400 hover:text-red-500"
+                        >×</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : `
+            <div class="border border-blue-100 bg-[#EFF6FF]/60 rounded-lg p-5 text-[13.5px] text-gray-700 max-w-2xl">
+              This policy will automatically evaluate sign-in requests across <strong>all enterprise SAML 2.0 and OIDC applications</strong> connected to Hexnode IDP.
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderAddAppModal() {
+      if (!state.addAppModalOpen) return '';
+      const filtered = MOCK_APPS.filter(a => a.name.toLowerCase().includes(state.modalAppSearch.toLowerCase()));
+      return `
+        <div onclick="state.addAppModalOpen = false; render();" class="fixed inset-0 bg-black/45 z-50 flex items-center justify-center p-4">
+          <div onclick="event.stopPropagation();" class="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h2 class="text-[16px] font-semibold text-[#111827]">Select Applications</h2>
+              <button onclick="state.addAppModalOpen = false; render();" class="text-gray-400 hover:text-gray-600">${Icons.close}</button>
+            </div>
+            <div class="p-6 space-y-4">
+              <input
+                type="text"
+                value="${escapeHtml(state.modalAppSearch)}"
+                oninput="state.modalAppSearch = this.value; render();"
+                placeholder="Search applications..."
+                class="w-full border border-gray-300 rounded-md px-3.5 py-2 text-[13.5px] focus:outline-none focus:border-[#0B5ED7]"
+              />
+              <div class="border border-gray-200 rounded-lg max-h-64 overflow-y-auto divide-y divide-gray-200">
+                ${filtered.map(app => {
+                  const checked = state.modalSelectedAppIds.includes(app.id);
+                  return `
+                    <label class="flex items-center justify-between px-4 py-2.5 hover:bg-gray-50 cursor-pointer text-[13.5px]">
+                      <div class="flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          ${checked ? 'checked' : ''}
+                          onchange="
+                            if (this.checked) { state.modalSelectedAppIds.push('${app.id}'); }
+                            else { state.modalSelectedAppIds = state.modalSelectedAppIds.filter(id => id !== '${app.id}'); }
+                            render();
+                          "
+                          class="w-4 h-4 rounded border-gray-300 text-[#0B5ED7]"
+                        />
+                        <span class="font-medium text-gray-800">${escapeHtml(app.name)}</span>
+                      </div>
+                      <span class="text-xs text-gray-500">${escapeHtml(app.protocol)} • ${escapeHtml(app.category)}</span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+            <div class="px-6 py-3.5 border-t border-gray-200 flex justify-end gap-3">
+              <button onclick="state.addAppModalOpen = false; render();" class="px-5 py-1.5 rounded-md border border-gray-300 text-[13.5px] text-[#0B5ED7]">Cancel</button>
+              <button onclick="confirmAddApps()" class="px-6 py-1.5 rounded-md bg-[#0B5ED7] hover:bg-[#094DB1] text-white text-[13.5px] font-medium">Add</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -----------------------------
+    // FINAL STEP: REVIEW MODE (SCREENSHOTS 15, 16, 17 OF FLOW)
+    // -----------------------------
+    function renderStepReview() {
+      const reviewTabs = ['Conditions', 'Grant Controls', 'Session Controls'];
+      if (state.draft.assignment.included.length > 0 || state.draft.assignment.excluded.length > 0) {
+        reviewTabs.push('Assignment');
+      }
+      if (state.draft.policyType === 'App Sign In') {
+        reviewTabs.push('Target Resources');
+      }
+
+      return `
+        <div class="flex-1 flex flex-col md:flex-row min-h-[450px]">
+          <!-- Left Review Section Sidebar -->
+          <div class="w-full md:w-44 border-b md:border-b-0 md:border-r border-gray-200 p-3 space-y-1 shrink-0">
+            ${reviewTabs.map(tab => {
+              const active = state.reviewSubTab === tab;
+              return `
+                <button
+                  onclick="state.reviewSubTab = '${tab}'; render();"
+                  class="w-full text-left px-3.5 py-2 rounded-lg text-[13.5px] transition ${
+                    active ? 'text-[#0B5ED7] font-medium' : 'text-[#374151] hover:bg-gray-50'
+                  }"
+                >
+                  ${tab}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Right Review Summary Pane -->
+          <div class="flex-1 p-6 space-y-6">
+            ${state.reviewSubTab === 'Conditions' ? renderReviewConditions() : ''}
+            ${state.reviewSubTab === 'Grant Controls' ? renderReviewGrantControls() : ''}
+            ${state.reviewSubTab === 'Session Controls' ? renderReviewSessionControls() : ''}
+            ${state.reviewSubTab === 'Assignment' ? renderReviewAssignment() : ''}
+            ${state.reviewSubTab === 'Target Resources' ? renderReviewTargetResources() : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReviewConditions() {
+      const { deviceTrust, geoRestriction, network } = state.draft.conditions;
+      const allGeo = [...geoRestriction.included, ...geoRestriction.excluded];
+      const allIPs = [...network.includedIPs, ...network.excludedIPs];
+
+      return `
+        <div class="space-y-6">
+          ${deviceTrust.platforms.length > 0 ? `
+            <div>
+              <h3 class="text-[14px] font-semibold text-[#111827] mb-3">Device Trust</h3>
+              <div class="space-y-2.5 text-[13.5px]">
+                <div class="flex">
+                  <span class="w-56 text-gray-700">Device Platform</span>
+                  <span class="text-gray-900">${escapeHtml(deviceTrust.platforms.join(', '))}</span>
+                </div>
+                <div class="flex">
+                  <span class="w-56 text-gray-700">Device State</span>
+                  <span class="text-gray-900">${escapeHtml(deviceTrust.deviceState || 'Not specified')}</span>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          ${allGeo.length > 0 ? `
+            <div>
+              <h3 class="text-[14px] font-semibold text-[#111827] mb-3">Geo Restriction</h3>
+              <div class="border border-gray-200 rounded-lg overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-[#F9FAFB] border-b border-gray-200 text-[12.5px] font-medium text-[#64748B]">
+                      <th class="py-2.5 px-4 w-1/3">Name ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-4 border-l border-gray-200 w-1/3">Type ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-4 border-l border-gray-200">Mode ${Icons.sortArrows}</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-200 text-[13.5px]">
+                    ${allGeo.map(g => `
+                      <tr>
+                        <td class="py-3 px-4 text-gray-800">${escapeHtml(g.name)}</td>
+                        <td class="py-3 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(g.type)}</td>
+                        <td class="py-3 px-4 border-l border-gray-200">
+                          <span class="inline-block px-2.5 py-0.5 text-[12px] font-medium rounded ${
+                            g.mode === 'Included'
+                              ? 'text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0]'
+                              : 'text-amber-700 bg-amber-50 border border-amber-200'
+                          }">${escapeHtml(g.mode)}</span>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Network Summary (Exact match to Screenshot 11.15.56 AM) -->
+          <div>
+            <h3 class="text-[14px] font-semibold text-[#111827] mb-3">Network</h3>
+            ${allIPs.length > 0 ? `
+              <div class="border border-gray-200 rounded-lg overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-[#F9FAFB] border-b border-gray-200 text-[12.5px] font-medium text-[#64748B]">
+                      <th class="py-2.5 px-4 w-1/3">IP/Range ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-4 border-l border-gray-200 w-1/3">Type ${Icons.sortArrows}</th>
+                      <th class="py-2.5 px-4 border-l border-gray-200">Mode ${Icons.sortArrows}</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-200 text-[13.5px]">
+                    ${allIPs.map(item => `
+                      <tr>
+                        <td class="py-3 px-4 text-gray-800">${escapeHtml(item.ip)}</td>
+                        <td class="py-3 px-4 border-l border-gray-200 text-gray-800">${escapeHtml(item.type)}</td>
+                        <td class="py-3 px-4 border-l border-gray-200">
+                          <span class="inline-block px-2.5 py-0.5 text-[12px] font-medium rounded ${
+                            item.mode === 'Included'
+                              ? 'text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0]'
+                              : 'text-amber-700 bg-amber-50 border border-amber-200'
+                          }">${escapeHtml(item.mode)}</span>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : `
+              <div class="flex text-[13.5px]">
+                <span class="w-56 text-gray-700">IP Address</span>
+                <span class="text-gray-900">Any IP</span>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReviewGrantControls() {
+      const gc = state.draft.grantControls;
+      const isAllow = gc.mode === 'Grant Access';
+      return `
+        <div>
+          <h3 class="text-[14px] font-semibold text-[#111827] mb-4">${isAllow ? 'Allow Access' : 'Block Access'}</h3>
+          <div class="flex text-[13.5px]">
+            <span class="w-56 text-gray-700">Status</span>
+            <span class="text-gray-900">${isAllow ? escapeHtml(gc.accessSpecification || 'Grant Access') : 'Access Blocked'}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReviewSessionControls() {
+      const sc = state.draft.sessionControls;
+      const sessionText = sc.sessionTimeoutMode === 'Never'
+        ? 'Never'
+        : `Every ${sc.sessionTimeoutValue} ${sc.sessionTimeoutUnit.toLowerCase()}${sc.sessionTimeoutValue === 24 && sc.sessionTimeoutUnit === 'Hours' ? ' (Default)' : ''}`;
+
+      const idleText = sc.idleTimeMode === 'No time limit'
+        ? 'No time limit'
+        : `${sc.idleTimeValue} ${sc.idleTimeUnit.toLowerCase()}${sc.idleTimeValue === 60 && sc.idleTimeUnit === 'Minutes' ? ' (Default)' : ''}`;
+
+      const persistentText = sc.persistentBrowser === 'Always Persistent' ? 'Enabled' : 'Disabled';
+
+      return `
+        <div>
+          <h3 class="text-[14px] font-semibold text-[#111827] mb-4">Session Controls</h3>
+          <div class="space-y-3.5 text-[13.5px]">
+            <div class="flex">
+              <span class="w-56 text-gray-700">Session Timeout</span>
+              <span class="text-gray-900">${escapeHtml(sessionText)}</span>
+            </div>
+            <div class="flex">
+              <span class="w-56 text-gray-700">Idle Timeout</span>
+              <span class="text-gray-900">${escapeHtml(idleText)}</span>
+            </div>
+            <div class="flex">
+              <span class="w-56 text-gray-700">Persistent Browser Session</span>
+              <span class="text-gray-900">${escapeHtml(persistentText)}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReviewAssignment() {
+      const allAssigned = [
+        ...state.draft.assignment.included.map(x => ({ ...x, mode: 'Included' })),
+        ...state.draft.assignment.excluded.map(x => ({ ...x, mode: 'Excluded' }))
+      ];
+      return `
+        <div>
+          <h3 class="text-[14px] font-semibold text-[#111827] mb-3">Assigned Entities</h3>
+          <div class="border border-gray-200 rounded-lg overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#F9FAFB] border-b border-gray-200 text-[12.5px] font-medium text-[#64748B]">
+                  <th class="py-2.5 px-4">Name</th>
+                  <th class="py-2.5 px-4 border-l border-gray-200">Type</th>
+                  <th class="py-2.5 px-4 border-l border-gray-200">Source</th>
+                  <th class="py-2.5 px-4 border-l border-gray-200">Mode</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-200 text-[13.5px]">
+                ${allAssigned.map(a => `
+                  <tr>
+                    <td class="py-3 px-4 text-gray-900">${escapeHtml(a.name)}</td>
+                    <td class="py-3 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(a.type)}</td>
+                    <td class="py-3 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(a.source)}</td>
+                    <td class="py-3 px-4 border-l border-gray-200">
+                      <span class="inline-block px-2.5 py-0.5 text-[12px] font-medium rounded ${
+                        a.mode === 'Included'
+                          ? 'text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0]'
+                          : 'text-amber-700 bg-amber-50 border border-amber-200'
+                      }">${a.mode}</span>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReviewTargetResources() {
+      const tr = state.draft.targetResources;
+      return `
+        <div>
+          <h3 class="text-[14px] font-semibold text-[#111827] mb-3">Target Resources</h3>
+          <div class="flex text-[13.5px] mb-3">
+            <span class="w-56 text-gray-700">Scope</span>
+            <span class="text-gray-900">${escapeHtml(tr.scope)}</span>
+          </div>
+          ${tr.scope === 'Selected Apps' && tr.included.length > 0 ? `
+            <div class="border border-gray-200 rounded-lg overflow-hidden">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#F9FAFB] border-b border-gray-200 text-[12.5px] font-medium text-[#64748B]">
+                    <th class="py-2.5 px-4">Application</th>
+                    <th class="py-2.5 px-4 border-l border-gray-200">Protocol</th>
+                    <th class="py-2.5 px-4 border-l border-gray-200">Category</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 text-[13.5px]">
+                  ${tr.included.map(app => `
+                    <tr>
+                      <td class="py-3 px-4 text-gray-900">${escapeHtml(app.name)}</td>
+                      <td class="py-3 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(app.protocol)}</td>
+                      <td class="py-3 px-4 border-l border-gray-200 text-gray-700">${escapeHtml(app.category)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // -----------------------------
+    // 10. ROOT RENDER & GLOBAL CLICK OUTSIDE HANDLER
+    // -----------------------------
+    function render() {
+      const root = document.getElementById('app');
+      if (!root) return;
+
+      root.innerHTML = `
+        ${renderTopNavbar()}
+        ${state.view === 'list' ? renderListView() : renderWizardView()}
+        ${renderFooter()}
+        ${renderChoosePolicyTypeModal()}
+        ${renderAddEntityModal()}
+        ${renderAddAppModal()}
+        ${renderFloatingAssistant()}
+      `;
+    }
+
+    document.addEventListener('click', () => {
+      const hadOpen = state.newPolicyDropdownOpen
+        || state.manageDropdownOpen
+        || state.platformDropdownOpen
+        || state.deviceStateDropdownOpen
+        || state.countryPopoverOpen
+        || state.fencePopoverOpen
+        || state.accessSpecDropdownOpen
+        || state.sessionUnitDropdownOpen
+        || state.idleUnitDropdownOpen
+        || state.addEntityDropdownOpen;
+      if (hadOpen) {
+        closeAllPopovers();
+        render();
+      }
+    });
+
+    // Initial boot
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+    });
+  </script>
+</body>
+</html>
