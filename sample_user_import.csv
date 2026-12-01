@@ -1,0 +1,3 @@
+First Name*,Last Name*,User Name*,Corporate Email*,Middle name,Display name,Alternate email,Contact number,Gender,Date Of Birth,Permanent Address,City,State,Postal office,Pincode,Employee Id,Job Title,Cost Centre
+John,Doe,john.doe@acmeidp.com,john.doe@acme.com,Michael,John Doe,john.alt@acme.com,+1234567890,male,15/05/1990,123 Main St,New York,NY,Main Office,10001,EMP001,Software Engineer,CC-ENG
+Jane,Smith,jane.smith@acmeidp.com,jane.smith@acme.com,Anne,Jane Smith,jane.alt@acme.com,+1234567891,female,20/11/1988,456 Oak Ave,Los Angeles,CA,Downtown,90001,EMP002,Product Manager,CC-PM
